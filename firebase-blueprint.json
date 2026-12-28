@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Isolated student profile stored under /students/{studentId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "targetSchool": { "type": "string", "maxLength": 120 },
+        "streakCount": { "type": "integer" },
+        "lastPracticeDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "streakCount", "createdAt", "updatedAt"]
+    },
+    "TeacherProfile": {
+      "title": "TeacherProfile",
+      "description": "Isolated teacher profile stored under /teachers/{teacherId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "subjectSpecialty": { "type": "string", "enum": ["all", "toan", "van", "anh"] },
+        "schoolName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "TeacherRequest": {
+      "title": "TeacherRequest",
+      "description": "Approval request from a non-admin user wanting teacher privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "subjectSpecialty": { "type": "string", "enum": ["all", "toan", "van", "anh"] },
+        "schoolName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "status", "createdAt", "updatedAt"]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Publicly readable exam problem published by a teacher (without secret answer key).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "subject": { "type": "string", "enum": ["toan", "van", "anh"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "difficulty": { "type": "string", "enum": ["co_ban", "kha", "van_dung"] },
+        "promptText": { "type": "string", "minLength": 5, "maxLength": 4000 },
+        "rubricText": { "type": "string", "maxLength": 3000 },
+        "hintDelayMinutes": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "hintSteps": { "type": "array", "description": "Bounded list of progressive hints (max 8)." },
+        "englishPractice": { "type": "array", "description": "Post-exam English vocabulary and structures (max 12)." },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subject", "category", "difficulty", "promptText", "hintDelayMinutes", "durationMinutes", "authorId", "authorName", "createdAt", "updatedAt"]
+    },
+    "AssignmentAnswerKey": {
+      "title": "AssignmentAnswerKey",
+      "description": "Teacher-only answer key isolated in a subcollection so students cannot read answers directly.",
+      "type": "object",
+      "properties": {
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "answerKey": { "type": "string", "maxLength": 4000 },
+        "teacherNote": { "type": "string", "maxLength": 2000 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assignmentId", "answerKey", "authorId", "updatedAt"]
+    },
+    "SampleWork": {
+      "title": "SampleWork",
+      "description": "Model essay or solution published by teachers and split into study segments.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "subject": { "type": "string", "enum": ["toan", "van", "anh"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "scoreTag": { "type": "string", "maxLength": 20 },
+        "promptSummary": { "type": "string", "maxLength": 600 },
+        "segments": { "type": "array", "description": "Split paragraph/step segments (max 20)." },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subject", "category", "segments", "authorId", "authorName", "createdAt", "updatedAt"]
+    },
+    "StudentAttempt": {
+      "title": "StudentAttempt",
+      "description": "Student submission stored in /studentAttempts/{attemptId}. Readable by owner student and verified teachers.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignmentTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subject": { "type": "string", "enum": ["toan", "van", "anh"] },
+        "approach": { "type": "string", "maxLength": 1000 },
+        "outline": { "type": "string", "maxLength": 3000 },
+        "answerText": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "durationSec": { "type": "integer" },
+        "status": { "type": "string", "enum": ["submitted", "ai_graded", "teacher_graded"] },
+        "aiScore": { "type": "number" },
+        "aiSummary": { "type": "string", "maxLength": 2000 },
+        "aiStrengths": { "type": "string", "maxLength": 1500 },
+        "aiMistakes": { "type": "string", "maxLength": 2000 },
+        "aiImproved": { "type": "string", "maxLength": 3000 },
+        "teacherScore": { "type": "number" },
+        "teacherComment": { "type": "string", "maxLength": 2000 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "assignmentId", "assignmentTitle", "subject", "answerText", "durationSec", "status", "createdAt", "updatedAt"]
+    },
+    "NotebookEntry": {
+      "title": "NotebookEntry",
+      "description": "Private printable digital notebook entry stored under owner's role subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "enum": ["toan", "van", "anh"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 2500 },
+        "example": { "type": "string", "maxLength": 1000 },
+        "sourceRef": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "subject", "category", "title", "content", "createdAt", "updatedAt"]
+    },
+    "VocabProgress": {
+      "title": "VocabProgress",
+      "description": "Student mastery tracking stored under /students/{studentId}/vocabProgress/{progressId}.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "term": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mastered": { "type": "boolean" },
+        "practiceCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "assignmentId", "term", "mastered", "practiceCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Separated student profile collection (PII-free)."
+    },
+    "/students/{studentId}/notebooks/{entryId}": {
+      "schema": { "$ref": "#/entities/NotebookEntry" },
+      "description": "Student's private printable digital notebook."
+    },
+    "/students/{studentId}/vocabProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/VocabProgress" },
+      "description": "Student's private post-exam English vocab/structure mastery."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherProfile" },
+      "description": "Separated teacher profile collection (admin-approved or owner)."
+    },
+    "/teachers/{teacherId}/notebooks/{entryId}": {
+      "schema": { "$ref": "#/entities/NotebookEntry" },
+      "description": "Teacher's private lesson-prep digital notebook."
+    },
+    "/teacherRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/TeacherRequest" },
+      "description": "Pending teacher role requests awaiting admin approval."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Shared assignments published by teachers (without raw answer keys)."
+    },
+    "/assignments/{assignmentId}/answerKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/AssignmentAnswerKey" },
+      "description": "Teacher-only answer keys isolated from student reads."
+    },
+    "/samples/{sampleId}": {
+      "schema": { "$ref": "#/entities/SampleWork" },
+      "description": "Teacher-uploaded model essays/solutions split into segments."
+    },
+    "/studentAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/StudentAttempt" },
+      "description": "Student submissions accessible only to the submitting student and verified teachers."
+    }
+  }
+}

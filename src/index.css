@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+
+  /* Exact user-requested astra color palette */
+  --color-astra-pink: #EF3D8B;
+  --color-astra-pink-soft: #FFF0F6;
+  --color-astra-cream: #FFFEF3;
+  --color-astra-yellow: #FFE26F;
+  --color-astra-mint: #E8F7D0;
+  --color-astra-green: #B5ED79;
+  --color-astra-periwinkle: #E0E8FA;
+  --color-astra-sky: #61D0FF;
+  --color-astra-ink: #141418;
+  --color-astra-muted: #52525E;
+  --color-astra-line: #E6E8EE;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-astra-ink);
+    background-color: #FFFFFF;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  button, a {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Digital Notebook print layout */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #141418 !important;
+    font-size: 11pt;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 1px solid #D4D4D8 !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+    margin-bottom: 10px !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+}
+
+.print-only {
+  display: none;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "astra",
+  "description": "astra — Nền tảng ôn thi tuyển sinh vào lớp 10 Đà Nẵng (Toán, Ngữ văn, Tiếng Anh) với luyện đề từng bước, bài mẫu chia đoạn, sổ tay in ấn và đồng bộ đám mây.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
