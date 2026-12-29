@@ -1,3 +1,4 @@
+import { aiFetch } from '../lib/aiFetch';
 import { useState } from 'react';
 import { Eye, EyeOff, ArrowRightLeft, BookMarked, RotateCw, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { Assignment, Subject, VocabProgressRecord } from '../types';
@@ -74,11 +75,7 @@ export function LearnView({
     setTransLoading(true);
     setTransError(null);
     try {
-      const res = await fetch('/api/ai/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: transText, direction: transDir }),
-      });
+      const res = await aiFetch('/api/ai/translate', { text: transText, direction: transDir });
       const data = (await res.json()) as TranslateResponse & { message?: string };
       if (!res.ok) {
         setTransError(data.message || 'Không dịch được nội dung này.');

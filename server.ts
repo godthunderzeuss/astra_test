@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
+import { aiGuard } from './server/aiGuard';
 
 dotenv.config();
 
@@ -83,6 +84,9 @@ async function startServer() {
       model: MODEL_NAME,
     });
   });
+
+  // Mọi API AI khai báo bên dưới đều yêu cầu đăng nhập và bị giới hạn lượt
+  app.use('/api/ai', aiGuard);
 
   // 1. Progressive Thinking Hint (never reveals full final answer)
   app.post('/api/ai/hint', async (req: Request, res: Response) => {
@@ -211,6 +215,11 @@ async function startServer() {
         improved: '',
         criteria: [],
       });
+
+      if (parsed.criteria.length === 0 || !Number.isFinite(Number(parsed.score))) {
+        res.status(502).json({ code: 'AI_BAD_FORMAT', message: 'AI chưa chấm được bài này. Vui lòng nhấn chấm lại.' });
+        return;
+      }
 
       const clampedScore = Math.max(0, Math.min(10, Math.round((Number(parsed.score) || 0) * 4) / 4));
       res.json({

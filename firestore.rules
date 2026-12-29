@@ -56,12 +56,16 @@ service cloud.firestore {
 
     function isValidStudentProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'streakCount', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'targetSchool', 'streakCount', 'lastPracticeDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'targetSchool', 'examDate', 'targetToan', 'targetVan', 'targetAnh', 'streakCount', 'lastPracticeDate', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
         && data.streakCount is int && data.streakCount >= 0 && data.streakCount <= 3650
         && isOptionalString(data, 'photoURL', 500)
         && isOptionalString(data, 'targetSchool', 120)
+        && isOptionalString(data, 'examDate', 20)
+        && isOptionalNumber(data, 'targetToan', 0, 10)
+        && isOptionalNumber(data, 'targetVan', 0, 10)
+        && isOptionalNumber(data, 'targetAnh', 0, 10)
         && isOptionalString(data, 'lastPracticeDate', 20)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -205,7 +209,7 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'targetSchool', 'streakCount', 'lastPracticeDate', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'targetSchool', 'examDate', 'targetToan', 'targetVan', 'targetAnh', 'streakCount', 'lastPracticeDate', 'updatedAt']);
       allow delete: if isValidId(studentId) && isAdmin();
 
       // Strictly private student notebook subcollection
@@ -394,6 +398,8 @@ service cloud.firestore {
         && isValidStudentAttempt(incoming())
         && incoming().studentId == request.auth.uid
         && incoming().status == 'submitted'
+        // Bài mới nộp không được kèm sẵn điểm hoặc nhận xét
+        && !incoming().keys().hasAny(['aiScore', 'aiSummary', 'aiStrengths', 'aiMistakes', 'aiImproved', 'teacherScore', 'teacherComment', 'teacherId', 'teacherName'])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(attemptId)

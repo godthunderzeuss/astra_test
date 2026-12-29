@@ -1,3 +1,4 @@
+import { aiFetch } from '../lib/aiFetch';
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
@@ -177,16 +178,12 @@ export function PracticeView({
     setAiHintLoading(true);
     setAiError(null);
     try {
-      const res = await fetch('/api/ai/hint', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: selectedAssignment.subject,
-          category: selectedAssignment.category,
-          promptText: selectedAssignment.promptText,
-          studentDraft: `${approach}\n${outline}\n${answerText}`.trim(),
-          hintStep: revealedHints + 1,
-        }),
+      const res = await aiFetch('/api/ai/hint', {
+        subject: selectedAssignment.subject,
+        category: selectedAssignment.category,
+        promptText: selectedAssignment.promptText,
+        studentDraft: `${approach}\n${outline}\n${answerText}`.trim(),
+        hintStep: revealedHints + 1,
       });
       const data = (await res.json()) as { hint?: string; message?: string };
       if (!res.ok) {
@@ -242,18 +239,14 @@ export function PracticeView({
     setAiError(null);
     setNotice(null);
     try {
-      const res = await fetch('/api/ai/grade', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: selectedAssignment.subject,
-          category: selectedAssignment.category,
-          promptText: selectedAssignment.promptText,
-          rubricText: selectedAssignment.rubricText,
-          answerKey: selectedAssignment.answerKey,
-          outline,
-          studentAnswer: answerText,
-        }),
+      const res = await aiFetch('/api/ai/grade', {
+        subject: selectedAssignment.subject,
+        category: selectedAssignment.category,
+        promptText: selectedAssignment.promptText,
+        rubricText: selectedAssignment.rubricText,
+        answerKey: selectedAssignment.answerKey,
+        outline,
+        studentAnswer: answerText,
       });
       const data = (await res.json()) as AiGradeResult & { message?: string };
       if (!res.ok) {
@@ -987,7 +980,7 @@ export function PracticeView({
                   type="button"
                   onClick={() => {
                     setGradingTarget(a);
-                    setTScore(String(a.teacherScore ?? a.aiScore ?? ''));
+                    setTScore(String(a.teacherScore ?? ''));
                     setTComment(a.teacherComment ?? '');
                   }}
                   className={`w-full text-left p-4 transition-colors ${
@@ -1000,6 +993,7 @@ export function PracticeView({
                     </span>
                     <span className="font-mono tabular-nums text-xs font-bold text-[#141418]">
                       {a.teacherScore ?? a.aiScore ?? '—'} / 10
+                      {a.teacherScore == null && a.aiScore != null && ' (AI)'}
                     </span>
                   </div>
                   <div className="text-xs text-[#52525E] truncate">{a.assignmentTitle}</div>

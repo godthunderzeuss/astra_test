@@ -36,6 +36,7 @@ import type {
   NavTab,
   NotebookEntry,
   SampleWork,
+  StudentGoals,
   Subject,
   TeacherRequest,
   UserProfile,
@@ -47,6 +48,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { TopBar } from './components/TopBar';
 import { AuthModal } from './components/AuthModal';
 import { OverviewView } from './components/OverviewView';
+import ReadingCoachView from './components/ReadingCoachView';
 import { PracticeView } from './components/PracticeView';
 import { LearnView } from './components/LearnView';
 import { SamplesView } from './components/SamplesView';
@@ -276,6 +278,10 @@ export default function App() {
           role: 'student',
           isAdmin: admin,
           targetSchool: sData.targetSchool || 'THPT Phan Châu Trinh',
+          examDate: sData.examDate || '2027-06-02',
+          targetToan: typeof sData.targetToan === 'number' ? sData.targetToan : 8.5,
+          targetVan: typeof sData.targetVan === 'number' ? sData.targetVan : 8.0,
+          targetAnh: typeof sData.targetAnh === 'number' ? sData.targetAnh : 8.5,
           streakCount: Number(sData.streakCount) || 0,
           lastPracticeDate: sData.lastPracticeDate || '',
           teacherRequestStatus: reqStatus,
@@ -805,7 +811,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-[#FFFFFF] text-[#141418]">
+      <div className="min-h-screen flex flex-col text-[#141418]">
         <TopBar
           activeTab={activeTab}
           onSelectTab={(tab) => handleNavigate(tab)}
@@ -824,6 +830,34 @@ export default function App() {
               onStartAssignment={handleStartAssignment}
               onNavigate={handleNavigate}
               onOpenAuth={() => setAuthModalOpen(true)}
+              onSaveGoals={async (goals: StudentGoals) => {
+                if (!fbUser || !profile || profile.role !== 'student') return;
+                try {
+                  await updateDoc(doc(db, 'students', fbUser.uid), {
+                    targetSchool: clampStr(goals.targetSchool, 120),
+                    examDate: clampStr(goals.examDate, 20),
+                    targetToan: Math.max(0, Math.min(10, goals.targetToan)),
+                    targetVan: Math.max(0, Math.min(10, goals.targetVan)),
+                    targetAnh: Math.max(0, Math.min(10, goals.targetAnh)),
+                    updatedAt: serverTimestamp(),
+                  });
+                  setProfile((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          targetSchool: goals.targetSchool,
+                          examDate: goals.examDate,
+                          targetToan: goals.targetToan,
+                          targetVan: goals.targetVan,
+                          targetAnh: goals.targetAnh,
+                        }
+                      : prev,
+                  );
+                  showToast('Đã lưu mục tiêu trường, điểm số và ngày thi.');
+                } catch (err) {
+                  handleFirestoreError(err, OperationType.UPDATE, `students/${fbUser.uid}`);
+                }
+              }}
             />
           )}
 
@@ -860,6 +894,8 @@ export default function App() {
               onSaveToNotebook={handleSaveToNotebook}
             />
           )}
+
+          {activeTab === 'reading' && <ReadingCoachView />}
 
           {activeTab === 'samples' && (
             <SamplesView

@@ -2,7 +2,15 @@ export type Subject = 'toan' | 'van' | 'anh';
 export type UserRole = 'student' | 'teacher';
 export type Difficulty = 'co_ban' | 'kha' | 'van_dung';
 export type AttemptStatus = 'submitted' | 'ai_graded' | 'teacher_graded';
-export type NavTab = 'overview' | 'practice' | 'learn' | 'samples' | 'notebook';
+export type NavTab = 'overview' | 'practice' | 'learn' | 'reading' | 'samples' | 'notebook';
+
+export interface StudentGoals {
+  targetSchool: string;
+  examDate: string;
+  targetToan: number;
+  targetVan: number;
+  targetAnh: number;
+}
 
 export interface UserProfile {
   uid: string;
@@ -11,6 +19,10 @@ export interface UserProfile {
   role: UserRole;
   isAdmin?: boolean;
   targetSchool?: string;
+  examDate?: string;
+  targetToan?: number;
+  targetVan?: number;
+  targetAnh?: number;
   subjectSpecialty?: 'all' | Subject;
   schoolName?: string;
   streakCount: number;

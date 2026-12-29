@@ -1,3 +1,4 @@
+import { aiFetch } from '../lib/aiFetch';
 import { useState } from 'react';
 import { ArrowLeft, Plus, Scissors, Sparkles, BookMarked, AlertCircle } from 'lucide-react';
 import {
@@ -86,11 +87,7 @@ export function SamplesView({
     setSplitLoading(true);
     setSplitError(null);
     try {
-      const res = await fetch('/api/ai/split-sample', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject, rawText }),
-      });
+      const res = await aiFetch('/api/ai/split-sample', { subject, rawText });
       const data = (await res.json()) as { segments?: SampleSegment[]; message?: string };
       if (!res.ok) {
         setSplitError(data.message || 'Không tách đoạn được bằng AI. Hãy dùng nút Tách nhanh tự động.');
