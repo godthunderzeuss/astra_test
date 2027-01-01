@@ -74,7 +74,14 @@ function safeJsonParse<T>(text: string | undefined, fallback: T): T {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  const transcribeJsonParser = express.json({ limit: '12mb' });
+  const defaultJsonParser = express.json({ limit: '1mb' });
+  app.use((req, res, next) => {
+    if (req.path === '/api/ai/transcribe') {
+      return transcribeJsonParser(req, res, next);
+    }
+    return defaultJsonParser(req, res, next);
+  });
 
   // Health check without leaking any key value
   app.get('/api/ai/health', (_req: Request, res: Response) => {
@@ -359,6 +366,425 @@ async function startServer() {
 
       res.json({
         segments: Array.isArray(parsed.segments) ? parsed.segments.slice(0, 20) : [],
+      });
+    } catch (error) {
+      const formatted = formatGeminiError(error);
+      res.status(formatted.status).json({ code: formatted.code, message: formatted.message });
+    }
+  });
+
+  // 5. NLXH Step 1: Review causal idea chains (guiding questions only, never writes for student)
+  app.post('/api/ai/nlxh-outline-review', async (req: Request, res: Response) => {
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        code: 'KEY_MISSING',
+        message: 'Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets. Hãy thêm khóa rồi thử lại.',
+      });
+      return;
+    }
+
+    const { promptText, chain1, chain2 } = req.body ?? {};
+    if (!promptText || typeof promptText !== 'string') {
+      res.status(400).json({ message: 'Thiếu đề bài NLXH.' });
+      return;
+    }
+
+    const normalizeChain = (c: unknown) => {
+      const obj = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>;
+      return {
+        cause: String(obj.cause ?? '').trim().slice(0, 600),
+        why: String(obj.why ?? '').trim().slice(0, 600),
+        result: String(obj.result ?? '').trim().slice(0, 600),
+      };
+    };
+
+    const c1 = normalizeChain(chain1);
+    const c2 = normalizeChain(chain2);
+    const hasInput = c1.cause || c1.why || c1.result || c2.cause || c2.why || c2.result;
+    if (!hasInput) {
+      res.status(400).json({ message: 'Hãy tự điền ít nhất một phần chuỗi ý trước khi nhờ nhận xét.' });
+      return;
+    }
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: MODEL_NAME,
+        store: false,
+        generation_config: { thinking_level: 'low' },
+        system_instruction:
+          'Bạn là giáo viên Ngữ văn lớp 9 hướng dẫn viết Nghị luận xã hội thi vào lớp 10. Nhiệm vụ của bạn CHỈ là nhận xét mắt xích bị thiếu hoặc chỗ lập luận bị nhảy cóc trong 2 chuỗi ý (Nguyên nhân/biểu hiện -> Vì sao dẫn tới -> Kết quả) của học sinh bằng câu hỏi gợi mở ngắn gọn. TUYỆT ĐỐI KHÔNG viết hộ đoạn văn, KHÔNG đưa câu văn hoàn chỉnh để học sinh chép. Trả lời bằng tiếng Việt rõ ràng, khích lệ.',
+        input: [
+          `Đề bài:\n${promptText.slice(0, 1200)}`,
+          `Chuỗi ý Thân bài 1:\n- Nguyên nhân/biểu hiện: ${c1.cause || '(trống)'}\n- Vì sao dẫn tới: ${c1.why || '(trống)'}\n- Kết quả: ${c1.result || '(trống)'}`,
+          `Chuỗi ý Thân bài 2:\n- Nguyên nhân/biểu hiện: ${c2.cause || '(trống)'}\n- Vì sao dẫn tới: ${c2.why || '(trống)'}\n- Kết quả: ${c2.result || '(trống)'}`,
+        ].join('\n\n'),
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              feedback1: { type: 'string', description: 'Nhận xét ngắn gọn chuỗi ý 1, chỉ ra mắt xích yếu hoặc thiếu' },
+              feedback2: { type: 'string', description: 'Nhận xét ngắn gọn chuỗi ý 2, chỉ ra mắt xích yếu hoặc thiếu' },
+              missingLink: { type: 'string', description: 'Tóm tắt 1 dòng mắt xích quan trọng nhất đang bị thiếu hoặc nhảy cóc' },
+              questions: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Từ 2 đến 4 câu hỏi gợi mở ngắn để học sinh tự nghĩ và bổ sung',
+              },
+            },
+            required: ['feedback1', 'feedback2', 'missingLink', 'questions'],
+          },
+        },
+      });
+
+      const parsed = safeJsonParse<{
+        feedback1?: string;
+        feedback2?: string;
+        missingLink?: string;
+        questions?: unknown;
+      } | null>(interaction.output_text, null);
+
+      if (
+        !parsed ||
+        typeof parsed.feedback1 !== 'string' ||
+        typeof parsed.feedback2 !== 'string' ||
+        typeof parsed.missingLink !== 'string' ||
+        !Array.isArray(parsed.questions) ||
+        parsed.questions.length === 0
+      ) {
+        res.status(502).json({
+          code: 'AI_BAD_FORMAT',
+          message: 'AI chưa trả về nhận xét đúng định dạng. Vui lòng thử lại.',
+        });
+        return;
+      }
+
+      res.json({
+        feedback1: parsed.feedback1.trim().slice(0, 800),
+        feedback2: parsed.feedback2.trim().slice(0, 800),
+        missingLink: parsed.missingLink.trim().slice(0, 400),
+        questions: parsed.questions
+          .map((q) => String(q ?? '').trim().slice(0, 300))
+          .filter(Boolean)
+          .slice(0, 4),
+      });
+    } catch (error) {
+      const formatted = formatGeminiError(error);
+      res.status(formatted.status).json({ code: formatted.code, message: formatted.message });
+    }
+  });
+
+  // 6. NLXH Step 2: Verbatim handwriting transcription (images or PDF, max 3 files)
+  app.post('/api/ai/transcribe', async (req: Request, res: Response) => {
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        code: 'KEY_MISSING',
+        message: 'Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets. Hãy thêm khóa rồi thử lại.',
+      });
+      return;
+    }
+
+    const { files } = req.body ?? {};
+    if (!Array.isArray(files) || files.length === 0 || files.length > 3) {
+      res.status(400).json({ message: 'Vui lòng tải lên từ 1 đến 3 ảnh hoặc file PDF.' });
+      return;
+    }
+
+    const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const contentBlocks: Array<
+      | { type: 'text'; text: string }
+      | { type: 'image'; mime_type: 'image/jpeg' | 'image/png' | 'image/webp'; data: string }
+      | { type: 'document'; mime_type: 'application/pdf'; data: string }
+    > = [];
+
+    for (const file of files) {
+      const mimeType = String(file?.mimeType ?? '').toLowerCase();
+      const rawData = String(file?.data ?? '').trim();
+      const base64Data = rawData.includes(',') ? rawData.split(',')[1] || '' : rawData;
+
+      if (!base64Data || base64Data.length > 8_000_000) {
+        res.status(400).json({ message: 'Dung lượng file không hợp lệ hoặc vượt quá giới hạn cho phép.' });
+        return;
+      }
+
+      if (allowedImageTypes.has(mimeType)) {
+        contentBlocks.push({
+          type: 'image',
+          mime_type: mimeType as 'image/jpeg' | 'image/png' | 'image/webp',
+          data: base64Data,
+        });
+      } else if (mimeType === 'application/pdf') {
+        contentBlocks.push({
+          type: 'document',
+          mime_type: 'application/pdf',
+          data: base64Data,
+        });
+      } else {
+        res.status(400).json({ message: 'Chỉ hỗ trợ ảnh (JPG, PNG, WebP) hoặc PDF.' });
+        return;
+      }
+    }
+
+    contentBlocks.push({
+      type: 'text',
+      text: [
+        'Hãy chép lại NGUYÊN VĂN toàn bộ bài viết tay trong các trang theo đúng thứ tự.',
+        'Quy tắc bắt buộc:',
+        '1. TUYỆT ĐỐI KHÔNG sửa lỗi chính tả, không sửa dấu câu, không sửa ngữ pháp, không viết thêm hay tóm tắt.',
+        '2. Chỗ nào mờ hoặc không chắc chắn đọc được thì ghi đúng chuỗi [không rõ].',
+        '3. Giữ nguyên cách xuống dòng chia đoạn (Mở bài / Thân bài / Kết bài) của học sinh.',
+        '4. Chỉ trả về đúng văn bản đã chép, không thêm lời mở đầu hay nhận xét.',
+      ].join('\n'),
+    });
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: MODEL_NAME,
+        store: false,
+        generation_config: { thinking_level: 'low' },
+        input: contentBlocks,
+      });
+
+      const text = (interaction.output_text ?? '').trim();
+      const unclearMatches = text.match(/\[không rõ\]/gi);
+      const unclearCount = unclearMatches ? unclearMatches.length : 0;
+      const totalWords = text
+        .replace(/\[không rõ\]/gi, ' ')
+        .split(/\s+/)
+        .filter(Boolean).length;
+      const tooUnclear =
+        text.length < 10 ||
+        unclearCount >= 8 ||
+        (totalWords > 0 && unclearCount / (totalWords + unclearCount) > 0.15);
+
+      res.json({
+        text: text.slice(0, 10000),
+        unclearCount,
+        totalWords,
+        tooUnclear,
+      });
+    } catch (error) {
+      const formatted = formatGeminiError(error);
+      res.status(formatted.status).json({ code: formatted.code, message: formatted.message });
+    }
+  });
+
+  // 7. NLXH Step 3: Grade on 4.0 scale with exact 6 rubric criteria & max 3 sentence highlights
+  app.post('/api/ai/nlxh-grade', async (req: Request, res: Response) => {
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        code: 'KEY_MISSING',
+        message: 'Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets. Hãy thêm khóa rồi thử lại.',
+      });
+      return;
+    }
+
+    const { promptText, outline, essayText } = req.body ?? {};
+    if (!promptText || typeof promptText !== 'string' || !essayText || typeof essayText !== 'string' || essayText.trim().length < 20) {
+      res.status(400).json({ message: 'Vui lòng nhập hoặc chép lại bài viết đầy đủ trước khi chấm.' });
+      return;
+    }
+
+    const RUBRIC_SPEC = [
+      { key: 'boCuc', name: 'Bố cục', maxScore: 0.5 },
+      { key: 'giaiThich', name: 'Giải thích', maxScore: 0.5 },
+      { key: 'lapLuan', name: 'Lập luận', maxScore: 1.25 },
+      { key: 'danChung', name: 'Dẫn chứng', maxScore: 0.5 },
+      { key: 'phanDeGiaiPhap', name: 'Phản đề, giải pháp', maxScore: 0.75 },
+      { key: 'dienDat', name: 'Diễn đạt', maxScore: 0.5 },
+    ] as const;
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: MODEL_NAME,
+        store: false,
+        generation_config: { thinking_level: 'medium' },
+        system_instruction: [
+          'Bạn là giám khảo chấm bài Nghị luận xã hội (400-500 chữ) thi vào lớp 10 theo thang điểm 4,0.',
+          'Barem bắt buộc (đúng 6 tiêu chí, tổng tối đa 4,0 điểm):',
+          '- Bố cục (tối đa 0.5)',
+          '- Giải thích (tối đa 0.5)',
+          '- Lập luận (tối đa 1.25)',
+          '- Dẫn chứng (tối đa 0.5)',
+          '- Phản đề, giải pháp (tối đa 0.75)',
+          '- Diễn đạt (tối đa 0.5)',
+          'Quy tắc bắt buộc:',
+          '1. Tách bài viết của học sinh vào đúng 4 phần sections: intro (Mở bài), body1 (Thân bài 1), body2 (Thân bài 2), conclusion (Kết bài). GIỮ NGUYÊN văn chữ của học sinh, không tự viết thêm.',
+          '2. Chỉ trả về tối đa 3 nhận xét highlights quan trọng nhất, ưu tiên lỗi nặng trước. severity là "red" (lỗi lập luận/lạc đề/thiếu ý chính), "yellow" (thiếu dẫn chứng/giải thích sơ sài), hoặc "blue" (lỗi diễn đạt/câu chữ).',
+          '3. Trường quote phải là một cụm câu hoặc câu CÓ THẬT trích nguyên văn từ đúng phần section tương ứng.',
+          '4. Trong question, đặt câu hỏi gợi mở để học sinh tự sửa, KHÔNG viết hộ cả đoạn.',
+          '5. Trả lời bằng tiếng Việt rõ ràng, ngắn gọn, dễ hiểu cho học sinh lớp 9.',
+        ].join('\n'),
+        input: [
+          `Đề bài:\n${promptText.slice(0, 1200)}`,
+          outline ? `Dàn ý học sinh đã lập:\n${String(outline).slice(0, 2000)}` : '',
+          `Bài viết của học sinh:\n${essayText.slice(0, 6000)}`,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              totalScore: { type: 'number', description: 'Tổng điểm trên thang 4.0, bằng tổng 6 tiêu chí' },
+              sections: {
+                type: 'object',
+                properties: {
+                  intro: { type: 'string' },
+                  body1: { type: 'string' },
+                  body2: { type: 'string' },
+                  conclusion: { type: 'string' },
+                },
+                required: ['intro', 'body1', 'body2', 'conclusion'],
+              },
+              criteria: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    score: { type: 'number' },
+                    maxScore: { type: 'number' },
+                    note: { type: 'string' },
+                  },
+                  required: ['name', 'score', 'maxScore', 'note'],
+                },
+              },
+              nextAction: { type: 'string', description: '1 dòng ngắn chỉ rõ việc cần làm tiếp theo' },
+              highlights: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                    section: { type: 'string', description: 'intro | body1 | body2 | conclusion' },
+                    quote: { type: 'string' },
+                    title: { type: 'string' },
+                    reason: { type: 'string' },
+                    question: { type: 'string' },
+                    severity: { type: 'string', description: 'red | yellow | blue' },
+                  },
+                  required: ['id', 'section', 'quote', 'title', 'reason', 'question', 'severity'],
+                },
+              },
+            },
+            required: ['totalScore', 'sections', 'criteria', 'nextAction', 'highlights'],
+          },
+        },
+      });
+
+      const parsed = safeJsonParse<{
+        totalScore?: unknown;
+        sections?: Record<string, unknown>;
+        criteria?: unknown;
+        nextAction?: unknown;
+        highlights?: unknown;
+      } | null>(interaction.output_text, null);
+
+      if (
+        !parsed ||
+        !parsed.sections ||
+        typeof parsed.sections !== 'object' ||
+        !Array.isArray(parsed.criteria) ||
+        parsed.criteria.length !== 6 ||
+        !Number.isFinite(Number(parsed.totalScore))
+      ) {
+        res.status(502).json({
+          code: 'AI_BAD_FORMAT',
+          message: 'AI chưa chấm được bài viết này đúng cấu trúc barem 4,0. Vui lòng bấm "Chấm lại".',
+        });
+        return;
+      }
+
+      const normalizedCriteria = RUBRIC_SPEC.map((spec, idx) => {
+        const raw = (parsed.criteria as Array<Record<string, unknown>>)[idx] ?? {};
+        const matched =
+          (parsed.criteria as Array<Record<string, unknown>>).find((c) =>
+            String(c?.name ?? '').toLowerCase().includes(spec.name.split(',')[0].toLowerCase()),
+          ) ?? raw;
+        const numeric = Number(matched?.score);
+        if (!Number.isFinite(numeric)) {
+          return null;
+        }
+        return {
+          key: spec.key,
+          name: spec.name,
+          score: Math.max(0, Math.min(spec.maxScore, Math.round(numeric * 4) / 4)),
+          maxScore: spec.maxScore,
+          note: String(matched?.note ?? '').trim().slice(0, 260),
+        };
+      });
+
+      if (normalizedCriteria.some((c) => c === null)) {
+        res.status(502).json({
+          code: 'AI_BAD_FORMAT',
+          message: 'Điểm thành phần AI trả về chưa hợp lệ. Vui lòng bấm "Chấm lại".',
+        });
+        return;
+      }
+
+      const validCriteria = normalizedCriteria as Array<{
+        key: string;
+        name: string;
+        score: number;
+        maxScore: number;
+        note: string;
+      }>;
+      const sumScore = Math.max(
+        0,
+        Math.min(
+          4,
+          Math.round(validCriteria.reduce((acc, c) => acc + c.score, 0) * 4) / 4,
+        ),
+      );
+
+      const severityOrder: Record<string, number> = { red: 0, yellow: 1, blue: 2 };
+      const validSections = new Set(['intro', 'body1', 'body2', 'conclusion']);
+      const validHighlights = Array.isArray(parsed.highlights)
+        ? parsed.highlights
+            .map((h, i) => {
+              const obj = (h && typeof h === 'object' ? h : {}) as Record<string, unknown>;
+              const sevRaw = String(obj.severity ?? 'blue').toLowerCase();
+              const severity: 'red' | 'yellow' | 'blue' =
+                sevRaw === 'red' || sevRaw === 'yellow' ? sevRaw : 'blue';
+              const secRaw = String(obj.section ?? 'body1').toLowerCase();
+              const section = validSections.has(secRaw)
+                ? (secRaw as 'intro' | 'body1' | 'body2' | 'conclusion')
+                : 'body1';
+              return {
+                id: String(obj.id || `hl_${i + 1}`).slice(0, 32),
+                section,
+                quote: String(obj.quote ?? '').trim().slice(0, 500),
+                title: String(obj.title ?? 'Điểm cần sửa').trim().slice(0, 120),
+                reason: String(obj.reason ?? '').trim().slice(0, 500),
+                question: String(obj.question ?? '').trim().slice(0, 400),
+                severity,
+              };
+            })
+            .filter((h) => h.title && (h.reason || h.question))
+            .sort((a, b) => (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9))
+            .slice(0, 3)
+        : [];
+
+      const sections = {
+        intro: String(parsed.sections.intro ?? '').trim(),
+        body1: String(parsed.sections.body1 ?? '').trim(),
+        body2: String(parsed.sections.body2 ?? '').trim(),
+        conclusion: String(parsed.sections.conclusion ?? '').trim(),
+      };
+
+      res.json({
+        totalScore: sumScore,
+        sections,
+        criteria: validCriteria,
+        nextAction: String(parsed.nextAction ?? 'Hãy đọc từng thẻ nhận xét và tự sửa lại câu văn tương ứng.').trim().slice(0, 260),
+        highlights: validHighlights,
       });
     } catch (error) {
       const formatted = formatGeminiError(error);

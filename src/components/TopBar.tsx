@@ -1,4 +1,4 @@
-import { BookOpen, BookText, Compass, FileText, Layers, NotebookPen } from 'lucide-react';
+import { BookOpen, BookText, Compass, FileText, Layers, NotebookPen, PenLine } from 'lucide-react';
 import type { NavTab, UserProfile } from '../types';
 
 interface TopBarProps {
@@ -19,6 +19,7 @@ const NAV_ITEMS: Array<{
   { id: 'practice', label: 'Luyện đề', icon: FileText, iconColor: 'text-[#3E76E8]' },
   { id: 'learn', label: 'Học', icon: BookOpen, iconColor: 'text-[#55A630]' },
   { id: 'reading', label: 'Luyện đọc hiểu', icon: BookText, iconColor: 'text-[#8B5CF6]' },
+  { id: 'nlxh', label: 'Luyện viết NLXH', icon: PenLine, iconColor: 'text-[#2456C4]' },
   { id: 'samples', label: 'Bài mẫu', icon: Layers, iconColor: 'text-[#D99B00]' },
   { id: 'notebook', label: 'Sổ tay', icon: NotebookPen, iconColor: 'text-[#28A8E0]' },
 ];
@@ -32,7 +33,7 @@ export function TopBar({
 }: TopBarProps) {
   return (
     <header className="no-print sticky top-0 z-30 pt-3 px-3 sm:px-6">
-      <div className="floating-nav max-w-[1140px] mx-auto px-4 sm:px-6 h-[60px] rounded-[20px] flex items-center justify-between gap-4 md:gap-8">
+      <div className="floating-nav max-w-[1180px] mx-auto px-3 sm:px-5 h-[60px] rounded-[20px] flex items-center justify-between gap-2 md:gap-4">
         {/* Zone 1: Brand wordmark */}
         <button
           type="button"
@@ -42,10 +43,10 @@ export function TopBar({
           astra
         </button>
 
-        {/* Zone 2: 5 clean icon + single-line nav items */}
+        {/* Zone 2: Navigation items */}
         <nav
           aria-label="Điều hướng chính"
-          className="hidden md:flex items-center gap-2 lg:gap-4 text-[14px] font-medium"
+          className="hidden md:flex items-center gap-1 lg:gap-1.5 text-[13px] lg:text-[13.5px] font-medium"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -55,7 +56,7 @@ export function TopBar({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl whitespace-nowrap shrink-0 transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl whitespace-nowrap shrink-0 transition-colors ${
                   active
                     ? 'bg-[#E0E8FA]/65 text-[#141418] font-semibold'
                     : 'text-[#444854] hover:text-[#141418] hover:bg-[#F4F6FB]'

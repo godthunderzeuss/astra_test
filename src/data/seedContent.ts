@@ -247,40 +247,40 @@ export const INITIAL_SAMPLES: SampleWork[] = [
     title: 'Đoạn văn NLVH phân tích vẻ đẹp người lao động trong thơ',
     subject: 'van',
     category: 'Nghị luận văn học (2,0 điểm)',
-    scoreTag: '1,75 / 2,0',
+    scoreTag: 'Bài tham khảo',
     promptSummary:
-      'Viết đoạn văn (khoảng 12–15 câu) phân tích vẻ đẹp tinh thần lạc quan của con người lao động qua một đoạn thơ em yêu thích.',
+      'Viết đoạn văn 12-15 câu phân tích hình ảnh người mẹ lao động trong bốn câu thơ (thơ soạn để luyện tập):\n"Sớm mai mẹ bước ra đồng,\nSương còn ướt áo, nắng hồng đã lên.\nTay cấy lúa, miệng cười hiền,\nMồ hôi rơi xuống, mọc lên mùa vàng."',
     isBuiltin: true,
     authorId: 'astra-system',
-    authorName: 'Cô Minh Anh',
+    authorName: 'Bài tham khảo của astra',
     segments: [
       {
-        label: 'Mở đoạn (Câu chủ đề)',
+        label: 'Mở đoạn',
         content:
-          'Trong mạch cảm xúc ca ngợi vẻ đẹp đời sống, đoạn thơ đã khắc họa sâu sắc tinh thần lạc quan và niềm vui lao động giản dị của con người bình thường trước thiên nhiên rộng lớn.',
+          'Bốn câu thơ đã khắc họa hình ảnh người mẹ nông dân cần cù và lạc quan. Vẻ đẹp ấy hiện lên qua những chi tiết rất đỗi bình dị.',
         analysis:
-          'Vào thẳng trọng tâm trong 1 câu, gọi rõ đối tượng phân tích (tinh thần lạc quan trong lao động) để giám khảo nắm mạch bài ngay.',
+          'Vào thẳng trọng tâm, giới thiệu rõ đối tượng phân tích là hình ảnh người mẹ nông dân cần cù và lạc quan.',
       },
       {
-        label: 'Thân đoạn — Phân tích hình ảnh & nhịp điệu',
+        label: 'Thân đoạn 1',
         content:
-          'Trước hết, tác giả sử dụng hệ thống hình ảnh giàu sức sống cùng nhịp thơ nhanh, khỏe khoắn như hơi thở của buổi bình minh. Các động từ mạnh xuất hiện liên tiếp gợi ra tư thế chủ động, hăng say chứ không hề mệt mỏi trước thử thách.',
+          'Ngay từ "sớm mai", mẹ đã bước ra đồng. Chi tiết "sương còn ướt áo" cho thấy mẹ bắt đầu công việc khi ngày mới chưa kịp ấm. Hình ảnh "nắng hồng đã lên" mở ra một khung cảnh tươi sáng. Nắng như cùng mẹ bắt đầu một ngày lao động.',
         analysis:
-          'Luôn bám vào tín hiệu nghệ thuật (hình ảnh, nhịp điệu, động từ) trước khi rút ra ý nghĩa nội dung.',
+          'Trích đúng từ ngữ trong đoạn thơ ("sớm mai", "sương còn ướt áo", "nắng hồng đã lên") để phân tích vẻ đẹp chăm chỉ.',
       },
       {
-        label: 'Thân đoạn — Đánh giá nghệ thuật biểu đạt',
+        label: 'Thân đoạn 2',
         content:
-          'Đặc biệt, phép nhân hóa và điệp cấu trúc đã làm bừng sáng sự giao hòa giữa con người với cảnh vật. Nhờ vậy, công việc thường nhật trở thành một bản hòa ca ấm áp, thể hiện tình yêu cuộc sống bền bỉ.',
+          'Đẹp nhất là hình ảnh "tay cấy lúa, miệng cười hiền". Đôi tay làm việc không ngơi mà nụ cười vẫn nở trên môi. Nụ cười ấy cho thấy mẹ yêu công việc và tin vào ngày mai. Câu thơ cuối đặt "mồ hôi rơi xuống" bên cạnh "mọc lên mùa vàng". Hai hành động "rơi xuống" và "mọc lên" đối nhau, cho thấy thành quả được làm nên từ vất vả. "Mùa vàng" vừa là lúa chín, vừa gợi cuộc sống no ấm mẹ mang lại cho gia đình.',
         analysis:
-          'Kết nối biện pháp tu từ với hiệu quả cảm xúc; dùng từ nối tự nhiên ("Đặc biệt", "Nhờ vậy").',
+          'Làm rõ phép đối và lớp nghĩa ẩn dụ của "mùa vàng" để phân tích sâu công lao và tinh thần lạc quan của mẹ.',
       },
       {
-        label: 'Kết đoạn (Khái quát & liên hệ)',
+        label: 'Kết đoạn',
         content:
-          'Khép lại đoạn thơ, người đọc không chỉ thêm trân trọng những bàn tay thầm lặng kiến tạo cuộc đời mà còn được truyền cảm hứng sống tích cực, kiên nhẫn mỗi ngày.',
+          'Với thể thơ lục bát nhẹ nhàng, đoạn thơ ca ngợi người mẹ chịu khó mà vẫn lạc quan. Đọc thơ, em thêm biết ơn mẹ và quý trọng từng hạt gạo mình ăn.',
         analysis:
-          'Khép lại bằng thông điệp mở, ngắn gọn 1 câu nhưng tạo dư âm trọn vẹn.',
+          'Khái quát nghệ thuật thể thơ lục bát, nội dung ca ngợi người mẹ và liên hệ tình cảm biết ơn chân thành.',
       },
     ],
   },
@@ -289,17 +289,16 @@ export const INITIAL_SAMPLES: SampleWork[] = [
     title: 'Trình bày chuẩn bài toán thực tế Hệ thức lượng',
     subject: 'toan',
     category: 'Hình học thực tế',
-    scoreTag: '1,5 / 1,5',
     promptSummary:
-      'Một học sinh đứng cách chân cột cờ 12m, mắt cách mặt đất 1,5m, nhìn đỉnh cột cờ với góc nâng 38°. Tính chiều cao cột cờ (làm tròn đến mét thứ nhất sau dấu phẩy).',
+      'Một học sinh đứng cách chân cột cờ 12m, mắt cách mặt đất 1,5m, nhìn đỉnh cột cờ với góc nâng 38°. Tính chiều cao cột cờ (làm tròn đến chữ số thập phân thứ nhất, đơn vị mét).',
     isBuiltin: true,
     authorId: 'astra-system',
-    authorName: 'Thầy Quốc Bảo',
+    authorName: 'Bài tham khảo của astra',
     segments: [
       {
         label: 'Bước 1: Mô hình hóa hình học',
         content:
-          'Gọi AB là chiều cao cột cờ, CD là chiều cao từ chân đến mắt học sinh (CD = 1,5m). Kẻ DH ⊥ AB tại H. Khi đó tứ giác CDBH là hình chữ nhật nên DH = CB = 12m và BH = CD = 1,5m.',
+          'Gọi AB là chiều cao cột cờ, CD là chiều cao từ chân đến mắt học sinh (CD = 1,5m). Kẻ DH ⊥ AB tại H. Khi đó tứ giác CDHB là hình chữ nhật nên DH = CB = 12m và BH = CD = 1,5m.',
         analysis:
           'Bài toán thực tế bắt buộc giải thích ký hiệu và chứng minh ngắn gọn tứ giác là hình chữ nhật để có số đo DH, BH.',
       },
@@ -324,12 +323,11 @@ export const INITIAL_SAMPLES: SampleWork[] = [
     title: 'Đoạn văn ngắn Tiếng Anh: Lợi ích tự lập khi ôn thi',
     subject: 'anh',
     category: 'Writing & Structures',
-    scoreTag: '9,0 / 10',
     promptSummary:
       'Write a short paragraph (80–100 words) about why thinking before checking hints helps students improve.',
     isBuiltin: true,
     authorId: 'astra-system',
-    authorName: 'Cô Ngọc Linh',
+    authorName: 'Bài tham khảo của astra',
     segments: [
       {
         label: 'Topic Sentence (Câu mở đoạn)',
@@ -348,7 +346,7 @@ export const INITIAL_SAMPLES: SampleWork[] = [
       {
         label: 'Supporting Idea 2 (Lý do thứ hai)',
         content:
-          'Second, even when learners make mistakes, they are more likely to remember the correction and stay calm under exam pressure.',
+          'Second, even when learners make mistakes, they are more likely to remember the correction and stay calm under exam pressure. For example, a student who tries first can see exactly which step is still difficult.',
         analysis:
           'Dùng mượt hai cụm "be more likely to" và "under exam pressure" vừa học trong đề chữa.',
       },
@@ -387,7 +385,7 @@ export const MATH_PATTERNS: MathPattern[] = [
       'Giải câu hỏi phụ (tìm x để P = k, P nguyên, hoặc P đạt GTNN) và luôn đối chiếu ĐKXĐ.',
     ],
     commonTrap: 'Quên loại nghiệm không thỏa mãn x > 0 hoặc x ≠ 1 sau khi bình phương.',
-    examplePrompt: 'Rút gọn P = (1/(√x-1) - 1/(√x+1)) · (x-1)/2 với x ≥ 0, x ≠ 1.',
+    examplePrompt: 'Rút gọn P = (1/(√x - 1) + 1/(√x + 1)) · (x - 1)/2 với x ≥ 0, x ≠ 1.',
     quickFormula: '√(A²) = |A|   ·   A/(√B) = (A√B)/B',
   },
   {
@@ -402,7 +400,7 @@ export const MATH_PATTERNS: MathPattern[] = [
       'Giải phương trình ẩn m và đối chiếu điều kiện ban đầu.',
     ],
     commonTrap: 'Nhầm dấu của S = -b/a hoặc quên điều kiện có nghiệm trước khi dùng Vi-ét.',
-    examplePrompt: 'Tìm m để phương trình x² - 2mx + m - 1 = 0 có 2 nghiệm thỏa x₁² + x₂² = 6.',
+    examplePrompt: 'Tìm m để phương trình x² - 2mx + m - 1 = 0 có 2 nghiệm thỏa x₁² + x₂² = 4.',
     quickFormula: 'x₁² + x₂² = S² - 2P   ·   x₁³ + x₂³ = S³ - 3SP',
   },
   {
@@ -494,7 +492,7 @@ export const LITERATURE_READING_TYPES: LiteratureReadingType[] = [
       'Bước 2: Chỉ rõ biểu hiện cụ thể trong câu (trích đúng từ/cụm từ).',
       'Bước 3: Tác dụng về nghệ thuật (gợi hình, gợi cảm, tạo nhịp điệu, nhấn mạnh...) + Tác dụng về nội dung (làm nổi bật điều gì? tình cảm gì?).',
     ],
-    answerTemplate: 'Biện pháp [tên] thể hiện qua "[trích dẫn]". Tác dụng: làm cho câu văn sinh động, giàu sức gợi; đồng thời nhấn mạnh [ý nghĩa nội dung] và thể hiện [thái độ tác giả].',
+    answerTemplate: 'Biện pháp [tên] qua "[từ ngữ]", gợi [hình ảnh cụ thể], nhấn mạnh [ý trong đoạn], thể hiện [tình cảm].',
     watchOut: 'Rất hay mất 0,5đ vì chỉ nêu "sinh động, hấp dẫn" mà thiếu ý nội dung gắn với đoạn văn.',
   },
   {
@@ -506,7 +504,7 @@ export const LITERATURE_READING_TYPES: LiteratureReadingType[] = [
       'Đưa ra ít nhất 2 lí lẽ thuyết phục, đi từ góc nhìn cá nhân đến tác động rộng hơn.',
       'Kết bằng 1 câu liên hệ hành động cụ thể của bản thân.',
     ],
-    answerTemplate: 'Em đồng tình với quan điểm trên. Thứ nhất, ... Thứ hai, ... Vì vậy, mỗi học sinh cần ...',
+    answerTemplate: 'Em [đồng tình / không đồng tình / đồng tình một phần] vì [lí lẽ 1]. Bên cạnh đó, [lí lẽ 2]. Vì vậy, em sẽ [việc cụ thể].',
     watchOut: 'Viết quá ngắn (1 dòng) hoặc quá lan man vượt 7–8 câu làm hụt giờ phần Viết.',
   },
 ];

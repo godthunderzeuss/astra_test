@@ -48,7 +48,7 @@ export function AuthModal({
 }: AuthModalProps) {
   const [selectedRole, setSelectedRole] = useState<UserRole>(profile?.role ?? pendingRole);
   const [targetSchool, setTargetSchool] = useState<string>(
-    profile?.targetSchool ?? 'THPT Phan Châu Trinh',
+    profile?.targetSchool ?? '',
   );
   const [reqSpecialty, setReqSpecialty] = useState<'all' | Subject>(
     profile?.subjectSpecialty ?? 'all',
@@ -255,6 +255,7 @@ export function AuthModal({
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E8EE] bg-white text-sm text-[#141418] focus:outline-none focus:border-[#EF3D8B]"
                 >
+                  <option value="">-- Chưa chọn trường mục tiêu --</option>
                   {DA_NANG_SCHOOLS.map((school) => (
                     <option key={school} value={school}>
                       {school}

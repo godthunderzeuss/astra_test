@@ -49,6 +49,7 @@ import { TopBar } from './components/TopBar';
 import { AuthModal } from './components/AuthModal';
 import { OverviewView } from './components/OverviewView';
 import ReadingCoachView from './components/ReadingCoachView';
+import NlxhCoachView from './components/NlxhCoachView';
 import { PracticeView } from './components/PracticeView';
 import { LearnView } from './components/LearnView';
 import { SamplesView } from './components/SamplesView';
@@ -277,11 +278,11 @@ export default function App() {
           photoURL: sData.photoURL || photoURL,
           role: 'student',
           isAdmin: admin,
-          targetSchool: sData.targetSchool || 'THPT Phan Châu Trinh',
-          examDate: sData.examDate || '2027-06-02',
-          targetToan: typeof sData.targetToan === 'number' ? sData.targetToan : 8.5,
-          targetVan: typeof sData.targetVan === 'number' ? sData.targetVan : 8.0,
-          targetAnh: typeof sData.targetAnh === 'number' ? sData.targetAnh : 8.5,
+          targetSchool: sData.targetSchool || '',
+          examDate: sData.examDate || '',
+          targetToan: typeof sData.targetToan === 'number' ? sData.targetToan : undefined,
+          targetVan: typeof sData.targetVan === 'number' ? sData.targetVan : undefined,
+          targetAnh: typeof sData.targetAnh === 'number' ? sData.targetAnh : undefined,
           streakCount: Number(sData.streakCount) || 0,
           lastPracticeDate: sData.lastPracticeDate || '',
           teacherRequestStatus: reqStatus,
@@ -293,7 +294,7 @@ export default function App() {
         uid: user.uid,
         displayName,
         photoURL,
-        targetSchool: 'THPT Phan Châu Trinh',
+        targetSchool: '',
         streakCount: 0,
         lastPracticeDate: '',
         createdAt: serverTimestamp(),
@@ -321,7 +322,7 @@ export default function App() {
         photoURL,
         role: 'student',
         isAdmin: admin,
-        targetSchool: 'THPT Phan Châu Trinh',
+        targetSchool: '',
         streakCount: 0,
         lastPracticeDate: '',
         teacherRequestStatus: reqStatus,
@@ -896,6 +897,15 @@ export default function App() {
           )}
 
           {activeTab === 'reading' && <ReadingCoachView />}
+
+          {activeTab === 'nlxh' && (
+            <NlxhCoachView
+              profile={profile}
+              assignments={allAssignments}
+              onCreateAssignment={handleCreateAssignment}
+              onOpenAuth={() => setAuthModalOpen(true)}
+            />
+          )}
 
           {activeTab === 'samples' && (
             <SamplesView

@@ -14,8 +14,6 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
-  Lock,
-  RotateCw,
 } from 'lucide-react';
 import {
   type Assignment,
@@ -24,7 +22,6 @@ import {
   type StudentGoals,
   type Subject,
   type UserProfile,
-  DIFFICULTY_LABEL,
   STATUS_LABEL,
   SUBJECT_META,
 } from '../types';
@@ -41,8 +38,6 @@ interface OverviewViewProps {
   onOpenAuth: () => void;
   onSaveGoals: (goals: StudentGoals) => Promise<void>;
 }
-
-type PreviewTab = 'thinking' | 'practice' | 'sample';
 
 type DailyTaskKey = 'toan' | 'van' | 'anh';
 
@@ -82,9 +77,6 @@ export function OverviewView({
   onSaveGoals,
 }: OverviewViewProps) {
   const [chartSubject, setChartSubject] = useState<'all' | Subject>('all');
-  const [previewTab, setPreviewTab] = useState<PreviewTab>('thinking');
-  const [previewHintOpen, setPreviewHintOpen] = useState(false);
-  const [previewCardFlipped, setPreviewCardFlipped] = useState(false);
   const [dailyDone, setDailyDone] = useState<Record<DailyTaskKey, boolean>>(() =>
     loadTodayTasks(),
   );
@@ -125,33 +117,44 @@ export function OverviewView({
       subject: SUBJECT_META[a.subject].short,
     }));
 
-  const dailyPicks = (['toan', 'van', 'anh'] as Subject[]).map(
-    (subj) => assignments.find((a) => a.subject === subj) ?? null,
-  );
+  const mathBasicPick =
+    assignments.find((a) => a.id === 'builtin-toan-can') ??
+    assignments.find((a) => a.subject === 'toan' && a.difficulty === 'co_ban') ??
+    assignments.find((a) => a.subject === 'toan') ??
+    null;
+
+  const dailyPicks: Array<Assignment | null> = [
+    mathBasicPick,
+    assignments.find((a) => a.subject === 'van') ?? null,
+    assignments.find((a) => a.subject === 'anh') ?? null,
+  ];
 
   const handlePrimaryStart = useCallback(() => {
     if (isTeacher) {
       onNavigate('practice');
       return;
     }
-    const firstPick = dailyPicks.find(Boolean);
+    const firstPick = mathBasicPick ?? dailyPicks.find(Boolean);
     if (firstPick) {
       onStartAssignment(firstPick);
     } else {
       onNavigate('practice');
     }
-  }, [isTeacher, dailyPicks, onNavigate, onStartAssignment]);
+  }, [isTeacher, mathBasicPick, dailyPicks, onNavigate, onStartAssignment]);
 
   const handleNavigateSubject = useCallback(
     (subj: Subject) => {
-      const pick = assignments.find((a) => a.subject === subj);
+      const pick =
+        subj === 'toan'
+          ? mathBasicPick
+          : assignments.find((a) => a.subject === subj);
       if (pick) {
         onStartAssignment(pick);
       } else {
         onNavigate('learn', subj);
       }
     },
-    [assignments, onStartAssignment, onNavigate],
+    [assignments, mathBasicPick, onStartAssignment, onNavigate],
   );
 
   const dailyMissionCards: Array<{
@@ -169,23 +172,23 @@ export function OverviewView({
       key: 'toan',
       subject: 'toan',
       timeLabel: '15–20 phút',
-      title: 'Toán · Giải 1 bài gợi ý',
-      detail: dailyPicks[0]?.title || 'Ôn nhanh dạng Vi-ét hoặc bài toán giải bằng lập PT',
+      title: 'Toán · Giải 1 bài cơ bản',
+      detail: mathBasicPick?.title || 'Rút gọn biểu thức chứa căn bậc hai',
       bg: '#E0E8FA',
       border: '#C7D6F5',
       ctaLabel: 'Mở đề',
-      onOpen: () => (dailyPicks[0] ? onStartAssignment(dailyPicks[0]) : onNavigate('learn', 'toan')),
+      onOpen: () => (mathBasicPick ? onStartAssignment(mathBasicPick) : onNavigate('learn', 'toan')),
     },
     {
       key: 'van',
       subject: 'van',
       timeLabel: '15 phút',
-      title: 'Ngữ văn · Tư duy đọc hiểu',
-      detail: dailyPicks[1]?.title || 'Lập dàn ý đoạn NLVH / bài NLXH trước khi viết',
+      title: 'Ngữ văn · Luyện đọc hiểu',
+      detail: 'Xem bài mẫu, viết vào vở rồi tự đánh dấu ý đã có',
       bg: '#FFFEF3',
       border: '#F2E8B6',
-      ctaLabel: 'Mở bài',
-      onOpen: () => (dailyPicks[1] ? onStartAssignment(dailyPicks[1]) : onNavigate('learn', 'van')),
+      ctaLabel: 'Mở luyện',
+      onOpen: () => onNavigate('reading'),
     },
     {
       key: 'anh',
@@ -202,21 +205,7 @@ export function OverviewView({
 
   return (
     <div className="space-y-8 sm:space-y-10">
-      {/* 1. ABOVE-THE-FOLD: Hero + Live Target School, Countdown & 3-Subject Goal Bars */}
-      <div id="astra-dashboard-section" className="scroll-mt-24">
-        <StudentGoalBoard
-          profile={isTeacher ? null : profile}
-          studentAttempts={isTeacher ? [] : studentAttempts}
-          onSaveGoals={onSaveGoals}
-          isTeacherPreview={isTeacher}
-          dailyCompletedCount={completedCount}
-          onStartPrimary={handlePrimaryStart}
-          primaryButtonLabel={isTeacher ? 'Mở kho đề & chấm bài' : 'Vào luyện 1 bài ngay'}
-          onNavigateSubject={handleNavigateSubject}
-        />
-      </div>
-
-      {/* 2. COMPACT DAILY MOMENTUM STRIP ("3 việc nhỏ hôm nay" — right above the fold to spark study energy!) */}
+      {/* 1. TOP OF PAGE: "Hôm nay chỉ cần 3 việc nhỏ" */}
       <section className="soft-sheet rounded-[24px] p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -300,191 +289,21 @@ export function OverviewView({
         </div>
       </section>
 
-      {/* 3. SIGNATURE DREAMY HORIZON SHOWCASE WITH 3 UNDERLINE TABS & FLOATING WHITE SHEET */}
-      <section className="showcase-horizon rounded-[32px] pt-7 sm:pt-9 px-4 sm:px-10 pb-8 sm:pb-10 relative overflow-hidden">
-        {/* Top centered underline tabs */}
-        <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-12 mb-7">
-          {(
-            [
-              { id: 'thinking', label: 'Tư duy dạng bài' },
-              { id: 'practice', label: 'Luyện đề từng bước' },
-              { id: 'sample', label: 'Chép mẫu & Vocab' },
-            ] as Array<{ id: PreviewTab; label: string }>
-          ).map((tab) => {
-            const active = previewTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setPreviewTab(tab.id)}
-                className={`relative pb-3 px-2 text-[15px] font-semibold transition-colors whitespace-nowrap ${
-                  active ? 'text-[#141418]' : 'text-[#6A7285] hover:text-[#141418]'
-                }`}
-              >
-                {tab.label}
-                <span
-                  className={`absolute left-0 right-0 bottom-0 h-[3px] rounded-full transition-colors ${
-                    active ? 'bg-[#3E76E8]' : 'bg-[#CDD6EA]'
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </div>
+      {/* 2. Hero + Live Target School, Countdown (dự kiến) & 3-Subject Goal Bars */}
+      <div id="astra-dashboard-section" className="scroll-mt-24">
+        <StudentGoalBoard
+          profile={isTeacher ? null : profile}
+          studentAttempts={isTeacher ? [] : studentAttempts}
+          onSaveGoals={onSaveGoals}
+          isTeacherPreview={isTeacher}
+          dailyCompletedCount={completedCount}
+          onStartPrimary={handlePrimaryStart}
+          primaryButtonLabel={isTeacher ? 'Mở kho đề & chấm bài' : 'Vào luyện 1 bài ngay'}
+          onNavigateSubject={handleNavigateSubject}
+        />
+      </div>
 
-        {/* Floating inner white showcase sheet */}
-        <div className="max-w-[900px] mx-auto soft-sheet rounded-[24px] p-5 sm:p-8">
-          {previewTab === 'thinking' && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                <span className="text-[#52525E] font-medium">Ví dụ tư duy cấu trúc</span>
-                <span className="text-[#C9266D] font-semibold">· Toán · Vi-ét</span>
-              </div>
-
-              <p className="text-[20px] sm:text-[25px] leading-[1.45] font-medium text-[#141418]">
-                Muốn áp dụng{' '}
-                <span className="text-[#2D7D32] font-semibold">hệ thức Vi-ét (x₁ + x₂, x₁x₂)</span>{' '}
-                hãy kiểm tra trước{' '}
-                <span className="text-[#C2410C] font-semibold">điều kiện Δ ≥ 0 (hoặc Δ &gt; 0)</span>.
-              </p>
-
-              <div className="pt-4 border-t border-[#EEF1F7] flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPreviewHintOpen((v) => !v)}
-                  className="btn-astra-white px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
-                >
-                  <Lock className="w-3.5 h-3.5 text-[#EF3D8B]" />
-                  {previewHintOpen ? 'Ẩn gợi ý bước 1' : 'Xem cách đặt câu hỏi tự gợi mở'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('learn', 'toan')}
-                  className="text-xs font-semibold text-[#3E76E8] hover:underline whitespace-nowrap"
-                >
-                  Mở toàn bộ dạng bài Toán →
-                </button>
-              </div>
-
-              {previewHintOpen && (
-                <div className="bg-[#E0E8FA]/55 rounded-2xl p-4 text-sm text-[#141418] leading-relaxed">
-                  <strong>Tự hỏi trước khi giải:</strong> Đề yêu cầu &ldquo;có hai nghiệm phân biệt&rdquo; hay &ldquo;có nghiệm&rdquo;? Sau đó mới đổi x₁² + x₂² thành (x₁ + x₂)² - 2x₁x₂ rồi giải m và đối chiếu điều kiện.
-                </div>
-              )}
-            </div>
-          )}
-
-          {previewTab === 'practice' && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-[#52525E] font-medium">Không gian 3 bước</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#141418] font-semibold">Ngữ văn · Đọc hiểu &amp; Viết</span>
-                </div>
-                <span className="font-mono tabular-nums text-[#EF3D8B] font-semibold">
-                  Khóa gợi ý 02:00
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-2xl bg-[#E0E8FA]/55 p-4">
-                  <div className="text-xs font-bold text-[#141418] mb-1">01. Chọn hướng làm</div>
-                  <p className="text-xs text-[#52525E] leading-relaxed">
-                    Xác định phương thức biểu đạt, từ khóa câu hỏi hoặc luận điểm chính trước khi viết.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#FFFEF3] border border-[#F2E8B6] p-4">
-                  <div className="text-xs font-bold text-[#141418] mb-1">02. Dựng dàn ý</div>
-                  <p className="text-xs text-[#52525E] leading-relaxed">
-                    Phân tách Mở – Thân – Kết hoặc từng bước biến đổi để không bị sót ý.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#E8F7D0]/80 p-4">
-                  <div className="text-xs font-bold text-[#141418] mb-1">03. Chấm AI &amp; GV</div>
-                  <p className="text-xs text-[#52525E] leading-relaxed">
-                    Nộp bài nhận nhận xét tham khảo theo thang 10 và gửi giáo viên chấm chính thức.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('practice')}
-                  className="text-xs font-semibold text-[#3E76E8] hover:underline"
-                >
-                  Vào luyện đề ngay →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {previewTab === 'sample' && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-[#52525E] font-medium">Luyện lại sau đề chữa</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#141418] font-semibold">Tiếng Anh · Practice</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPreviewCardFlipped((v) => !v)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#52525E] hover:text-[#141418]"
-                >
-                  <RotateCw className="w-3.5 h-3.5" /> Nhấn để lật thẻ
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setPreviewCardFlipped((v) => !v)}
-                className="w-full text-left rounded-2xl bg-[#FFFEF3] border border-[#F2E8B6] p-6 transition-colors hover:bg-[#FFFBE0]"
-              >
-                {!previewCardFlipped ? (
-                  <div>
-                    <div className="text-2xl font-bold text-[#141418] mb-1">
-                      far more effective than
-                    </div>
-                    <p className="text-sm text-[#52525E]">
-                      Cấu trúc so sánh nhấn mạnh rút ra từ bài đọc hiểu · Nhấn để xem nghĩa &amp; ví dụ
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <div className="text-lg font-bold text-[#141418]">
-                      hiệu quả hơn nhiều so với
-                    </div>
-                    <p className="text-sm text-[#4C5262] italic">
-                      &ldquo;Active recall is far more effective than passive rereading.&rdquo;
-                    </p>
-                  </div>
-                )}
-              </button>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('samples')}
-                  className="text-xs font-semibold text-[#52525E] hover:text-[#141418]"
-                >
-                  Xem thư viện bài mẫu chia đoạn →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('learn', 'anh')}
-                  className="text-xs font-semibold text-[#3E76E8] hover:underline"
-                >
-                  Mở bộ Practice Tiếng Anh →
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 4. TEACHER MANAGEMENT STRIP (shown only in teacher mode) */}
+      {/* 3. TEACHER MANAGEMENT STRIP (shown only in teacher mode) */}
       {isTeacher && (
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="soft-sheet rounded-2xl p-5 bg-[#E0E8FA]/50">
@@ -532,7 +351,7 @@ export function OverviewView({
         </section>
       )}
 
-      {/* 5. 3 SUBJECT CARDS (Using generated illustrations) */}
+      {/* 4. 3 SUBJECT CARDS (Using generated illustrations) */}
       <section>
         <div className="flex items-baseline justify-between mb-4">
           <h2 className="text-xl font-bold text-[#141418]">Ba môn trọng tâm</h2>
@@ -590,9 +409,9 @@ export function OverviewView({
         </div>
       </section>
 
-      {/* 6. SCORE PROGRESSION CHART + DAILY PICKS */}
+      {/* 5. SCORE PROGRESSION CHART (plus student submissions queue for teachers only) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 soft-sheet rounded-[24px] p-6">
+        <div className={`${isTeacher ? 'lg:col-span-7' : 'lg:col-span-12'} soft-sheet rounded-[24px] p-6`}>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
               <h2 className="text-lg font-bold text-[#141418]">Biểu đồ điểm số</h2>
@@ -679,63 +498,44 @@ export function OverviewView({
           )}
         </div>
 
-        <div className="lg:col-span-5 soft-sheet rounded-[24px] p-6">
-          <h2 className="text-lg font-bold text-[#141418] mb-1">
-            {isTeacher ? 'Bài học sinh mới nộp' : 'Đề gợi ý hôm nay'}
-          </h2>
-          <p className="text-xs text-[#52525E] mb-4">
-            {isTeacher
-              ? 'Nhấn sang Luyện đề để mở chấm điểm chi tiết'
-              : 'Mỗi đề đều có thời gian tự tư duy trước khi mở gợi ý'}
-          </p>
+        {isTeacher && (
+          <div className="lg:col-span-5 soft-sheet rounded-[24px] p-6">
+            <h2 className="text-lg font-bold text-[#141418] mb-1">
+              Bài học sinh mới nộp
+            </h2>
+            <p className="text-xs text-[#52525E] mb-4">
+              Nhấn sang Luyện đề để mở chấm điểm chi tiết
+            </p>
 
-          <div className="divide-y divide-[#F1F3F7]">
-            {isTeacher
-              ? attempts.slice(0, 5).map((attempt) => (
-                  <button
-                    key={attempt.id}
-                    type="button"
-                    onClick={() => onNavigate('practice')}
-                    className="w-full py-3 text-left hover:bg-[#FFFEF3] -mx-2 px-2 rounded-xl transition-colors flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#141418] truncate">
-                        {attempt.studentName} · {attempt.assignmentTitle}
-                      </div>
-                      <div className="text-xs text-[#52525E]">
-                        {SUBJECT_META[attempt.subject].label} · {STATUS_LABEL[attempt.status]}
-                      </div>
+            <div className="divide-y divide-[#F1F3F7]">
+              {attempts.slice(0, 5).map((attempt) => (
+                <button
+                  key={attempt.id}
+                  type="button"
+                  onClick={() => onNavigate('practice')}
+                  className="w-full py-3 text-left hover:bg-[#FFFEF3] -mx-2 px-2 rounded-xl transition-colors flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#141418] truncate">
+                      {attempt.studentName} · {attempt.assignmentTitle}
                     </div>
-                    <span className="font-mono tabular-nums text-sm font-bold text-[#141418] shrink-0">
-                      {attempt.teacherScore ?? attempt.aiScore ?? '—'}
-                    </span>
-                  </button>
-                ))
-              : assignments.slice(0, 5).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onStartAssignment(item)}
-                    className="w-full py-3 text-left hover:bg-[#FFFEF3] -mx-2 px-2 rounded-xl transition-colors flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#141418] truncate">
-                        {item.title}
-                      </div>
-                      <div className="text-xs text-[#52525E]">
-                        {SUBJECT_META[item.subject].label} · {DIFFICULTY_LABEL[item.difficulty]} · Khóa gợi ý {item.hintDelayMinutes}p
-                      </div>
+                    <div className="text-xs text-[#52525E]">
+                      {SUBJECT_META[attempt.subject].label} · {STATUS_LABEL[attempt.status]}
                     </div>
-                    <ArrowRight className="w-4 h-4 text-[#52525E] shrink-0" />
-                  </button>
-                ))}
-            {isTeacher && attempts.length === 0 && (
-              <p className="text-xs text-[#52525E] py-6 text-center">
-                Chưa có bài nộp nào từ học sinh.
-              </p>
-            )}
+                  </div>
+                  <span className="font-mono tabular-nums text-sm font-bold text-[#141418] shrink-0">
+                    {attempt.teacherScore ?? attempt.aiScore ?? '—'}
+                  </span>
+                </button>
+              ))}
+              {attempts.length === 0 && (
+                <p className="text-xs text-[#52525E] py-6 text-center">
+                  Chưa có bài nộp nào từ học sinh.
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </section>
     </div>
   );

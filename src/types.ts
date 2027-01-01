@@ -2,7 +2,7 @@ export type Subject = 'toan' | 'van' | 'anh';
 export type UserRole = 'student' | 'teacher';
 export type Difficulty = 'co_ban' | 'kha' | 'van_dung';
 export type AttemptStatus = 'submitted' | 'ai_graded' | 'teacher_graded';
-export type NavTab = 'overview' | 'practice' | 'learn' | 'reading' | 'samples' | 'notebook';
+export type NavTab = 'overview' | 'practice' | 'learn' | 'reading' | 'nlxh' | 'samples' | 'notebook';
 
 export interface StudentGoals {
   targetSchool: string;

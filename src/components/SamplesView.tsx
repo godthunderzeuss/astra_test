@@ -175,7 +175,7 @@ export function SamplesView({
         >
           <p className="text-xs text-[#52525E] mb-1">
             {meta.label} · {activeSample.category}
-            {activeSample.scoreTag ? ` · Điểm mẫu: ${activeSample.scoreTag}` : ''} ·{' '}
+            {activeSample.scoreTag ? ` · ${activeSample.scoreTag}` : ''} ·{' '}
             {activeSample.authorName}
           </p>
           <h1 className="text-2xl font-bold text-[#141418] mb-2">{activeSample.title}</h1>
