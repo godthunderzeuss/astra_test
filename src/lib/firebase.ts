@@ -91,6 +91,15 @@ export function safeId(raw: string): string {
   return cleaned || `id_${Date.now()}`;
 }
 
+export function generateDocId(prefix: string): string {
+  const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16) || 'doc';
+  const uuid =
+    typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID().replace(/-/g, '')
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  return `${cleanPrefix}_${uuid}`.slice(0, 120);
+}
+
 export function clampStr(val: string | undefined, max: number): string {
   return (val ?? '').trim().slice(0, max);
 }

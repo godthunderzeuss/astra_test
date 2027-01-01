@@ -17,11 +17,13 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
   clampStr,
   db,
+  generateDocId,
   handleFirestoreError,
   OperationType,
   safeId,
@@ -29,6 +31,7 @@ import {
   signOutUser,
   testConnection,
 } from './lib/firebase';
+import { todayIsoDate, yesterdayIsoDate } from './lib/date';
 import type {
   AiGradeResult,
   Assignment,
@@ -64,16 +67,6 @@ function isAdminUser(user: User | null): boolean {
       user.email &&
       user.email.toLowerCase() === ADMIN_EMAIL,
   );
-}
-
-function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function yesterdayIsoDate(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
 }
 
 export default function App() {
@@ -468,8 +461,9 @@ export default function App() {
   const handleResolveTeacherRequest = async (req: TeacherRequest, approve: boolean) => {
     if (!profile?.isAdmin) return;
     try {
+      const batch = writeBatch(db);
       if (approve) {
-        await setDoc(doc(db, 'teachers', req.uid), {
+        batch.set(doc(db, 'teachers', req.uid), {
           uid: req.uid,
           displayName: clampStr(req.displayName, 100),
           photoURL: clampStr(req.photoURL, 500),
@@ -479,10 +473,11 @@ export default function App() {
           updatedAt: serverTimestamp(),
         });
       }
-      await updateDoc(doc(db, 'teacherRequests', req.uid), {
+      batch.update(doc(db, 'teacherRequests', req.uid), {
         status: approve ? 'approved' : 'rejected',
         updatedAt: serverTimestamp(),
       });
+      await batch.commit();
       await loadRoleCollections(profile);
       showToast(
         approve
@@ -507,7 +502,7 @@ export default function App() {
       setAuthModalOpen(true);
       return;
     }
-    const id = safeId(`asg_${Date.now()}`);
+    const id = generateDocId('asg');
     const ref = doc(db, 'assignments', id);
     const publicPayload = {
       title: clampStr(data.title, 160),
@@ -526,9 +521,10 @@ export default function App() {
       updatedAt: serverTimestamp(),
     };
     try {
-      await setDoc(ref, publicPayload);
+      const batch = writeBatch(db);
+      batch.set(ref, publicPayload);
       if (data.answerKey && data.answerKey.trim().length > 0) {
-        await setDoc(doc(db, 'assignments', id, 'answerKeys', 'main'), {
+        batch.set(doc(db, 'assignments', id, 'answerKeys', 'main'), {
           assignmentId: id,
           answerKey: clampStr(data.answerKey, 4000),
           teacherNote: '',
@@ -536,8 +532,9 @@ export default function App() {
           updatedAt: serverTimestamp(),
         });
       }
+      await batch.commit();
       await loadPublicContent();
-      showToast('Đã đăng đề (đáp án gốc được tách riêng cho nhánh Giáo viên).');
+      showToast('Đã đăng đề và đáp án gốc đồng bộ (tách riêng cho nhánh Giáo viên).');
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `assignments/${id}`);
     }
@@ -586,7 +583,7 @@ export default function App() {
     aiResult?: AiGradeResult | null;
   }): Promise<string | null> => {
     if (!profile) return null;
-    const id = safeId(`att_${Date.now()}`);
+    const id = generateDocId('att');
     const ref = doc(db, 'studentAttempts', id);
     const hasAi = Boolean(payload.aiResult);
 
@@ -607,15 +604,19 @@ export default function App() {
       });
 
       if (hasAi && payload.aiResult) {
-        await updateDoc(ref, {
-          status: 'ai_graded',
-          aiScore: Math.max(0, Math.min(10, Number(payload.aiResult.score) || 0)),
-          aiSummary: clampStr(payload.aiResult.summary, 2000),
-          aiStrengths: clampStr(payload.aiResult.strengths, 1500),
-          aiMistakes: clampStr(payload.aiResult.mistakes, 2000),
-          aiImproved: clampStr(payload.aiResult.improved, 3000),
-          updatedAt: serverTimestamp(),
-        });
+        try {
+          await updateDoc(ref, {
+            status: 'ai_graded',
+            aiScore: Math.max(0, Math.min(10, Number(payload.aiResult.score) || 0)),
+            aiSummary: clampStr(payload.aiResult.summary, 2000),
+            aiStrengths: clampStr(payload.aiResult.strengths, 1500),
+            aiMistakes: clampStr(payload.aiResult.mistakes, 2000),
+            aiImproved: clampStr(payload.aiResult.improved, 3000),
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          showToast('Đã lưu bài nộp, nhưng chưa đồng bộ được điểm AI tham khảo.');
+        }
       }
 
       await bumpStreakIfNeeded();
@@ -669,7 +670,7 @@ export default function App() {
       setAuthModalOpen(true);
       return;
     }
-    const id = safeId(`smp_${Date.now()}`);
+    const id = generateDocId('smp');
     try {
       await setDoc(doc(db, 'samples', id), {
         title: clampStr(data.title, 160),
@@ -703,7 +704,7 @@ export default function App() {
       setAuthModalOpen(true);
       return;
     }
-    const id = safeId(`nb_${Date.now()}`);
+    const id = generateDocId('nb');
     const baseCollection = profile.role === 'teacher' ? 'teachers' : 'students';
     try {
       await setDoc(doc(db, baseCollection, profile.uid, 'notebooks', id), {
@@ -896,13 +897,14 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'reading' && <ReadingCoachView />}
+          {activeTab === 'reading' && <ReadingCoachView userUid={profile?.uid ?? null} />}
 
           {activeTab === 'nlxh' && (
             <NlxhCoachView
               profile={profile}
               assignments={allAssignments}
               onCreateAssignment={handleCreateAssignment}
+              onSubmitAttempt={handleSubmitAttempt}
               onOpenAuth={() => setAuthModalOpen(true)}
             />
           )}

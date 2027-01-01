@@ -175,6 +175,10 @@ export function PracticeView({
 
   const handleRequestAiHint = async () => {
     if (!selectedAssignment || !hintsUnlocked) return;
+    if (!profile) {
+      onOpenAuth();
+      return;
+    }
     setAiHintLoading(true);
     setAiError(null);
     try {
@@ -231,6 +235,10 @@ export function PracticeView({
 
   const handleGradeWithAi = async () => {
     if (!selectedAssignment) return;
+    if (!profile) {
+      onOpenAuth();
+      return;
+    }
     if (!answerText.trim()) {
       setAiError('Hãy nhập bài làm ở Bước 3 trước khi nhấn chấm bằng AI.');
       return;
@@ -255,9 +263,12 @@ export function PracticeView({
       }
       setAiResult(data);
 
-      // Auto-sync to Firestore if signed in
+      // Auto-sync to Firestore if signed in (respects one-time submitted -> ai_graded rule)
       if (profile) {
-        if (activeAttemptId) {
+        const existingAttempt = activeAttemptId
+          ? attempts.find((a) => a.id === activeAttemptId)
+          : undefined;
+        if (activeAttemptId && existingAttempt?.status === 'submitted') {
           await onUpdateAttemptAiGrade(activeAttemptId, data);
         } else {
           const newId = await onSubmitAttempt({
@@ -992,7 +1003,10 @@ export function PracticeView({
                       {a.studentName}
                     </span>
                     <span className="font-mono tabular-nums text-xs font-bold text-[#141418]">
-                      {a.teacherScore ?? a.aiScore ?? '—'} / 10
+                      {a.teacherScore ?? a.aiScore ?? '—'} /{' '}
+                      {a.teacherScore == null && a.aiSummary?.startsWith('[NLXH · Thang 4,0]')
+                        ? '4'
+                        : '10'}
                       {a.teacherScore == null && a.aiScore != null && ' (AI)'}
                     </span>
                   </div>
@@ -1036,9 +1050,10 @@ export function PracticeView({
                 {gradingTarget.aiSummary && (
                   <div className="bg-[#E0E8FA]/60 rounded-xl p-3.5 text-xs text-[#141418]">
                     <div className="font-bold mb-0.5">
-                      AI tham khảo: {gradingTarget.aiScore ?? '—'} / 10
+                      AI tham khảo: {gradingTarget.aiScore ?? '—'} /{' '}
+                      {gradingTarget.aiSummary.startsWith('[NLXH · Thang 4,0]') ? '4' : '10'}
                     </div>
-                    <p>{gradingTarget.aiSummary}</p>
+                    <p className="whitespace-pre-line">{gradingTarget.aiSummary}</p>
                   </div>
                 )}
 

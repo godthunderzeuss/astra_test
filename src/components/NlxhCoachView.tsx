@@ -11,13 +11,14 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Send,
   Sparkles,
   Trash2,
   Unlock,
   Upload,
   X,
 } from 'lucide-react';
-import type { Assignment, UserProfile } from '../types';
+import type { AiGradeResult, Assignment, UserProfile } from '../types';
 import { aiFetch } from '../lib/aiFetch';
 
 interface NlxhCoachViewProps {
@@ -26,6 +27,14 @@ interface NlxhCoachViewProps {
   onCreateAssignment: (
     data: Omit<Assignment, 'id' | 'authorId' | 'authorName' | 'createdAt' | 'updatedAt'>,
   ) => Promise<void>;
+  onSubmitAttempt: (payload: {
+    assignment: Assignment;
+    approach: string;
+    outline: string;
+    answerText: string;
+    durationSec: number;
+    aiResult?: AiGradeResult | null;
+  }) => Promise<string | null>;
   onOpenAuth: () => void;
 }
 
@@ -91,7 +100,11 @@ interface NlxhPromptItem {
   referenceExcerpt: string;
 }
 
-const STORAGE_KEY = 'astra_nlxh_draft_v1';
+const STORAGE_KEY_PREFIX = 'astra_nlxh_draft_v1';
+
+function getDraftStorageKey(uid: string | null): string | null {
+  return uid ? `${STORAGE_KEY_PREFIX}_${uid}` : null;
+}
 
 const BUILTIN_PROMPTS: NlxhPromptItem[] = [
   {
@@ -125,9 +138,6 @@ const BUILTIN_PROMPTS: NlxhPromptItem[] = [
       'Sống có trách nhiệm với gia đình không đợi đến khi ta trưởng thành mới bắt đầu, mà thể hiện ngay từ những việc nhỏ mỗi ngày. Một lời hỏi thăm khi cha mẹ đi làm về mệt, sự tự giác giữ góc học tập gọn gàng hay chủ động giúp việc nhà đều là cách san sẻ gánh lo thầm lặng của người thân. Khi biết nghĩ cho cảm xúc và công sức của cha mẹ thay vì chỉ đòi hỏi được chăm sóc, học sinh cũng đang học cách trân trọng điểm tựa yêu thương và sống có ích hơn.',
   },
 ];
-
-const DEFAULT_TEACHER_EXCERPT =
-  'Một đoạn thân bài chặt chẽ luôn đi đủ ba nhịp: gọi tên rõ biểu hiện hoặc nguyên nhân, giải thích vì sao điều đó lại dẫn đến kết quả nêu ra, rồi nối sang bài học thiết thực cho bản thân. Khi mỗi câu sau làm rõ hơn cho câu trước, bài viết sẽ tự nhiên có sức thuyết phục mà không cần dùng lời lẽ phô trương.';
 
 const SECTION_META: Array<{ key: SectionKey; label: string }> = [
   { key: 'intro', label: 'Mở bài' },
@@ -264,9 +274,11 @@ interface StoredDraft {
   essayText: string;
 }
 
-function loadDraft(): StoredDraft | null {
+function loadDraft(uid: string | null): StoredDraft | null {
+  const key = getDraftStorageKey(uid);
+  if (!key) return null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredDraft>;
     if (!parsed || typeof parsed !== 'object') return null;
@@ -353,13 +365,19 @@ export default function NlxhCoachView({
   profile,
   assignments,
   onCreateAssignment,
+  onSubmitAttempt,
   onOpenAuth,
 }: NlxhCoachViewProps) {
-  const savedDraft = useMemo(() => loadDraft(), []);
+  const currentUid = profile?.uid ?? null;
+  const savedDraft = useMemo(() => loadDraft(currentUid), []);
 
   const allPrompts = useMemo<NlxhPromptItem[]>(() => {
     const teacherPrompts: NlxhPromptItem[] = assignments
-      .filter((a) => a.subject === 'van' && a.category.toLowerCase().includes('nlxh'))
+      .filter((a) => {
+        if (a.subject !== 'van') return false;
+        const cat = a.category.toLowerCase();
+        return cat.includes('nlxh') || cat.includes('nghị luận xã hội');
+      })
       .map((a) => ({
         id: a.id,
         title: a.title,
@@ -368,7 +386,7 @@ export default function NlxhCoachView({
         authorName: a.authorName,
         hintNote:
           'Gợi ý hướng nghĩ: (1) Nêu rõ biểu hiện hoặc nguyên nhân cụ thể gắn với đời sống học sinh. (2) Giải thích vì sao điều đó tạo ra kết quả ấy. (3) Bổ sung phản đề hoặc giải pháp vừa sức.',
-        referenceExcerpt: DEFAULT_TEACHER_EXCERPT,
+        referenceExcerpt: '',
       }));
     return [...BUILTIN_PROMPTS, ...teacherPrompts];
   }, [assignments]);
@@ -427,14 +445,65 @@ export default function NlxhCoachView({
   const [editingSection, setEditingSection] = useState<SectionKey | null>(null);
   const [showImagesModal, setShowImagesModal] = useState(false);
   const [shadowCopy, setShadowCopy] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submitSuccess, setSubmitSuccess] = useState('');
+  const [submittedSig, setSubmittedSig] = useState<string | null>(null);
+  const [loadedForUid, setLoadedForUid] = useState<string | null>(currentUid);
 
   const activePrompt = useMemo(
     () => allPrompts.find((p) => p.id === selectedPromptId) || allPrompts[0],
     [allPrompts, selectedPromptId],
   );
 
-  // Persist text-only draft in localStorage (never images)
+  // Sync draft & clear displayed state when user signs in, switches account, or logs out
+  const prevUidRef = useRef<string | null>(currentUid);
   useEffect(() => {
+    if (prevUidRef.current === currentUid) return;
+    prevUidRef.current = currentUid;
+
+    for (const p of pagesRef.current) {
+      if (p.isPdf && p.previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(p.previewUrl);
+      }
+    }
+
+    const nextDraft = loadDraft(currentUid);
+    setStep(1);
+    setSelectedPromptId(nextDraft?.promptId || BUILTIN_PROMPTS[0].id);
+    setChain1(nextDraft?.chain1 || emptyChain());
+    setChain2(nextDraft?.chain2 || emptyChain());
+    setOriginalChain1(nextDraft?.originalChain1 || null);
+    setOriginalChain2(nextDraft?.originalChain2 || null);
+    setRevisedSavedAt(nextDraft?.revisedSavedAt || null);
+    setEssayText(nextDraft?.essayText || '');
+    setShowHint(false);
+    setReviewResult(null);
+    setReviewError('');
+    setPages([]);
+    setTranscribeMeta(null);
+    setTranscribeError('');
+    setTimerRunning(false);
+    setSecondsLeft(35 * 60);
+    setTimerPresetMin(35);
+    setGradeResult(null);
+    setGradeError('');
+    setActiveHighlightId(null);
+    setFixedIds(new Set());
+    setEditingSection(null);
+    setShowImagesModal(false);
+    setShadowCopy('');
+    setSubmitError('');
+    setSubmitSuccess('');
+    setSubmittedSig(null);
+    setShowAddPrompt(false);
+    setLoadedForUid(currentUid);
+  }, [currentUid]);
+
+  // Persist text-only draft in localStorage strictly scoped by uid (never images, never guest/shared)
+  useEffect(() => {
+    const key = getDraftStorageKey(currentUid);
+    if (!key || loadedForUid !== currentUid) return;
     try {
       const payload: StoredDraft = {
         promptId: selectedPromptId,
@@ -445,11 +514,11 @@ export default function NlxhCoachView({
         revisedSavedAt,
         essayText,
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(key, JSON.stringify(payload));
     } catch {
       // ignore storage quota errors
     }
-  }, [selectedPromptId, chain1, chain2, originalChain1, originalChain2, revisedSavedAt, essayText]);
+  }, [currentUid, loadedForUid, selectedPromptId, chain1, chain2, originalChain1, originalChain2, revisedSavedAt, essayText]);
 
   // Revoke in-memory object URLs on unmount
   useEffect(() => {
@@ -703,6 +772,103 @@ export default function NlxhCoachView({
       setGradeError('Không kết nối được tới máy chủ khi chấm bài. Vui lòng thử lại.');
     } finally {
       setGrading(false);
+    }
+  };
+
+  const currentSubmitSig = useMemo(
+    () => `${activePrompt.id}|${essayText.trim()}|${gradeResult?.totalScore ?? 'none'}`,
+    [activePrompt.id, essayText, gradeResult?.totalScore],
+  );
+  const alreadySubmitted = submittedSig === currentSubmitSig;
+
+  const handleSubmitToTeacher = async () => {
+    if (!ensureSignedIn()) return;
+    const textToSubmit = essayText.trim();
+    if (countWords(textToSubmit) < 10) {
+      setSubmitError('Hãy nhập hoặc kiểm tra bản chép bài viết đầy đủ trước khi nộp cho giáo viên.');
+      return;
+    }
+    if (alreadySubmitted) return;
+
+    setSubmitting(true);
+    setSubmitError('');
+    setSubmitSuccess('');
+    try {
+      const existingAsg = assignments.find((a) => a.id === activePrompt.id);
+      const assignmentPayload: Assignment = existingAsg || {
+        id: activePrompt.id,
+        title: activePrompt.title,
+        subject: 'van',
+        category: 'Nghị luận xã hội (4,0 điểm)',
+        difficulty: 'kha',
+        promptText: activePrompt.promptText,
+        rubricText:
+          'Bố cục (0,5) · Giải thích (0,5) · Lập luận (1,25) · Dẫn chứng (0,5) · Phản đề, giải pháp (0,75) · Diễn đạt (0,5)',
+        hintDelayMinutes: 2,
+        durationMinutes: 40,
+        hintSteps: [],
+        authorId: 'system',
+        authorName: 'Astra',
+        createdAt: null,
+        updatedAt: null,
+      };
+
+      const outlineForTeacher = [
+        `Đề bài: ${activePrompt.promptText}`,
+        outlineSummary ? `\n${outlineSummary}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const aiResultPayload: AiGradeResult | null = gradeResult
+        ? {
+            score: Math.max(0, Math.min(4, Number(gradeResult.totalScore) || 0)),
+            summary: [
+              `[NLXH · Thang 4,0] Điểm AI tham khảo: ${formatScoreVn(gradeResult.totalScore)} / 4,0`,
+              ...gradeResult.criteria.map(
+                (c) => `• ${c.name}: ${formatScoreVn(c.score)}/${formatScoreVn(c.maxScore)}`,
+              ),
+              `Việc cần làm tiếp: ${gradeResult.nextAction}`,
+            ].join('\n'),
+            strengths:
+              gradeResult.criteria
+                .filter((c) => c.maxScore > 0 && c.score / c.maxScore >= 0.75)
+                .map((c) => `${c.name}: ${c.note || 'Đạt tốt'}`)
+                .join('\n') || 'Bài đã gửi kèm đề bài và dàn ý để giáo viên xem.',
+            mistakes: gradeResult.highlights
+              .map((h) => `• ${h.title}: ${h.reason}`)
+              .join('\n'),
+            improved: `Đề bài: ${activePrompt.promptText}`,
+            criteria: gradeResult.criteria.map((c) => ({
+              name: c.name,
+              score: c.score,
+              maxScore: c.maxScore,
+              note: c.note,
+            })),
+          }
+        : null;
+
+      const attemptId = await onSubmitAttempt({
+        assignment: assignmentPayload,
+        approach: '',
+        outline: outlineForTeacher,
+        answerText: textToSubmit,
+        durationSec: Math.max(0, timerPresetMin * 60 - secondsLeft),
+        aiResult: aiResultPayload,
+      });
+
+      if (attemptId) {
+        setSubmittedSig(currentSubmitSig);
+        setSubmitSuccess(
+          'Đã nộp bài cho giáo viên (chỉ lưu đề, dàn ý, bản chép và điểm AI tham khảo — không lưu ảnh).',
+        );
+      } else {
+        setSubmitError('Chưa nộp được bài. Vui lòng thử lại.');
+      }
+    } catch {
+      setSubmitError('Không lưu được bài nộp lúc này. Vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -1253,7 +1419,32 @@ export default function NlxhCoachView({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-end gap-2 pt-1">
+                  {submitError && (
+                    <div className="rounded-[12px] border border-[#e59a8c] bg-[#fff0ed] p-3 text-[13px] text-[#8d2415]">
+                      {submitError}
+                    </div>
+                  )}
+
+                  {submitSuccess && (
+                    <div className="rounded-[12px] border border-[#7eb88c] bg-[#e7f4ea] p-3 text-[13px] text-[#1f6231]">
+                      {submitSuccess}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={submitting || alreadySubmitted || countWords(essayText) < 10}
+                      onClick={handleSubmitToTeacher}
+                      className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-[12px] border border-[#2456c4] bg-white text-[#2456c4] text-[14px] font-semibold disabled:opacity-50 hover:bg-[#eef3ff]"
+                    >
+                      <Send className="w-4 h-4" />
+                      {submitting
+                        ? 'Đang nộp...'
+                        : alreadySubmitted
+                          ? 'Đã nộp cho giáo viên'
+                          : 'Nộp cho giáo viên'}
+                    </button>
                     <button
                       type="button"
                       disabled={grading || countWords(essayText) < 10}
@@ -1279,10 +1470,25 @@ export default function NlxhCoachView({
                   ? 'Bấm vào câu được tô màu để mở thẻ nhận xét tương ứng bên phải.'
                   : 'Chưa có kết quả chấm. Hãy hoàn thành Bước 2 rồi bấm "Chấm".'}
               </div>
-              <div className="flex items-center gap-3 ml-auto">
+              <div className="flex flex-wrap items-center gap-2.5 ml-auto">
                 <span className="text-[14px] font-semibold text-[#141418] bg-white border border-[#e3e6ee] rounded-[12px] px-3.5 min-h-[44px] inline-flex items-center">
                   Đã sửa {fixedCount} / {totalHighlights}
                 </span>
+                {gradeResult && (
+                  <button
+                    type="button"
+                    disabled={submitting || alreadySubmitted || countWords(essayText) < 10}
+                    onClick={handleSubmitToTeacher}
+                    className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-[12px] border border-[#2456c4] bg-white text-[#2456c4] text-[14px] font-semibold disabled:opacity-50 hover:bg-[#eef3ff]"
+                  >
+                    <Send className="w-4 h-4" />
+                    {submitting
+                      ? 'Đang nộp...'
+                      : alreadySubmitted
+                        ? 'Đã nộp cho giáo viên'
+                        : 'Nộp cho giáo viên'}
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={grading || countWords(essayText) < 10}
@@ -1294,6 +1500,18 @@ export default function NlxhCoachView({
                 </button>
               </div>
             </div>
+
+            {submitError && (
+              <div className="rounded-[12px] border border-[#e59a8c] bg-[#fff0ed] p-3.5 text-[13px] text-[#8d2415]">
+                {submitError}
+              </div>
+            )}
+
+            {submitSuccess && (
+              <div className="rounded-[12px] border border-[#7eb88c] bg-[#e7f4ea] p-3.5 text-[13px] text-[#1f6231]">
+                {submitSuccess}
+              </div>
+            )}
 
             {gradeError && (
               <div className="rounded-[12px] border border-[#e59a8c] bg-[#fff0ed] p-3.5 text-[13px] text-[#8d2415]">
@@ -1493,44 +1711,46 @@ export default function NlxhCoachView({
                   </aside>
                 </div>
 
-                {/* Reference excerpt unlocked ONLY after fixing flagged items */}
-                <section className="bg-white rounded-[16px] border border-[#e3e6ee] p-4 sm:p-5 space-y-3">
-                  <div className="flex items-center gap-2">
-                    {referenceUnlocked ? (
-                      <Unlock className="w-4 h-4 text-[#206a38]" />
-                    ) : (
-                      <Lock className="w-4 h-4 text-[#8a8f9c]" />
-                    )}
-                    <h3 className="text-[15px] font-bold text-[#141418]">
-                      Bài tham khảo (tập chép 1 đoạn hay)
-                    </h3>
-                  </div>
-
-                  {!referenceUnlocked ? (
-                    <p className="text-[13px] text-[#525866]">
-                      Hãy sửa và đánh dấu xong cả {totalHighlights} thẻ nhận xét ({fixedCount}/{totalHighlights}) để mở đoạn văn tham khảo nhé.
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      <blockquote className="rounded-[12px] bg-[#f8faff] border border-[#d5ddf0] p-4 text-[14px] leading-relaxed text-[#141418]">
-                        {activePrompt.referenceExcerpt}
-                      </blockquote>
-                      <div>
-                        <label htmlFor="nlxh-shadow" className="block text-[12.5px] font-semibold text-[#525866] mb-1">
-                          Tự chép hoặc viết lại theo giọng văn của em để ghi nhớ cách nối ý:
-                        </label>
-                        <textarea
-                          id="nlxh-shadow"
-                          rows={3}
-                          value={shadowCopy}
-                          onChange={(e) => setShadowCopy(e.target.value)}
-                          placeholder="Gõ lại 1 đoạn em thấy hay nhất..."
-                          className="w-full rounded-[10px] border border-[#e3e6ee] p-3 text-[13.5px] focus:outline-none focus:border-[#2456c4]"
-                        />
-                      </div>
+                {/* Reference excerpt: only shown if the prompt has its own reference excerpt */}
+                {activePrompt.referenceExcerpt.trim() && (
+                  <section className="bg-white rounded-[16px] border border-[#e3e6ee] p-4 sm:p-5 space-y-3">
+                    <div className="flex items-center gap-2">
+                      {referenceUnlocked ? (
+                        <Unlock className="w-4 h-4 text-[#206a38]" />
+                      ) : (
+                        <Lock className="w-4 h-4 text-[#8a8f9c]" />
+                      )}
+                      <h3 className="text-[15px] font-bold text-[#141418]">
+                        Bài tham khảo (tập chép 1 đoạn hay)
+                      </h3>
                     </div>
-                  )}
-                </section>
+
+                    {!referenceUnlocked ? (
+                      <p className="text-[13px] text-[#525866]">
+                        Hãy sửa và đánh dấu xong cả {totalHighlights} thẻ nhận xét ({fixedCount}/{totalHighlights}) để mở đoạn văn tham khảo nhé.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        <blockquote className="rounded-[12px] bg-[#f8faff] border border-[#d5ddf0] p-4 text-[14px] leading-relaxed text-[#141418]">
+                          {activePrompt.referenceExcerpt}
+                        </blockquote>
+                        <div>
+                          <label htmlFor="nlxh-shadow" className="block text-[12.5px] font-semibold text-[#525866] mb-1">
+                            Tự chép hoặc viết lại theo giọng văn của em để ghi nhớ cách nối ý:
+                          </label>
+                          <textarea
+                            id="nlxh-shadow"
+                            rows={3}
+                            value={shadowCopy}
+                            onChange={(e) => setShadowCopy(e.target.value)}
+                            placeholder="Gõ lại 1 đoạn em thấy hay nhất..."
+                            className="w-full rounded-[10px] border border-[#e3e6ee] p-3 text-[13.5px] focus:outline-none focus:border-[#2456c4]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
               </>
             )}
           </div>

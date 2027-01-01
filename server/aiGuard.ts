@@ -1,30 +1,44 @@
 import { readFileSync } from 'fs';
 import type { NextFunction, Request, Response } from 'express';
-import { initializeApp } from 'firebase-admin/app';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
 const { projectId } = JSON.parse(
   readFileSync(new URL('../firebase-applet-config.json', import.meta.url), 'utf8'),
 ) as { projectId: string };
 
-initializeApp({ projectId });
+const adminApp = getApps().length > 0 ? getApp() : initializeApp({ projectId });
 
 // Muốn đổi số lượt thì sửa ba dòng này.
 const PER_USER_PER_MINUTE = 5;
 const PER_USER_PER_DAY = 20;
 const ALL_USERS_PER_DAY = 500;
+const MAX_TRACKED_USERS = 10_000;
 
-// Bộ đếm nằm trong bộ nhớ: khởi động lại máy chủ sẽ đếm lại từ đầu.
+export interface AuthenticatedRequest extends Request {
+  authUid?: string;
+}
+
+// Bộ đếm trong bộ nhớ tiến trình (chờ xác nhận quyền sở hữu Firebase project để chuyển sang Firestore Admin SDK nếu không phải Starter Tier).
 let currentDay = '';
 let totalToday = 0;
 const users = new Map<string, { today: number; recent: number[] }>();
 
-export async function aiGuard(req: Request, res: Response, next: NextFunction) {
+function pruneIfOversized(now: number) {
+  if (users.size <= MAX_TRACKED_USERS) return;
+  for (const [key, val] of users.entries()) {
+    if (val.today === 0 && val.recent.every((t) => now - t >= 60_000)) {
+      users.delete(key);
+    }
+  }
+}
+
+export async function aiGuard(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
   let uid: string;
   try {
     if (!token) throw new Error('missing token');
-    const decoded = await getAuth().verifyIdToken(token);
+    const decoded = await getAuth(adminApp).verifyIdToken(token);
     if (!decoded.email_verified) throw new Error('email not verified');
     uid = decoded.uid;
   } catch {
@@ -40,6 +54,8 @@ export async function aiGuard(req: Request, res: Response, next: NextFunction) {
     totalToday = 0;
     users.clear();
   }
+
+  pruneIfOversized(now);
 
   const usage = users.get(uid) ?? { today: 0, recent: [] };
   usage.recent = usage.recent.filter((t) => now - t < 60_000);
@@ -61,5 +77,6 @@ export async function aiGuard(req: Request, res: Response, next: NextFunction) {
   usage.recent.push(now);
   users.set(uid, usage);
   totalToday += 1;
+  req.authUid = uid;
   next();
 }

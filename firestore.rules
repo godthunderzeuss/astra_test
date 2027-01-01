@@ -209,7 +209,9 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'targetSchool', 'examDate', 'targetToan', 'targetVan', 'targetAnh', 'streakCount', 'lastPracticeDate', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'targetSchool', 'examDate', 'targetToan', 'targetVan', 'targetAnh', 'streakCount', 'lastPracticeDate', 'updatedAt'])
+        && incoming().streakCount >= 0
+        && incoming().streakCount <= existing().streakCount + 1;
       allow delete: if isValidId(studentId) && isAdmin();
 
       // Strictly private student notebook subcollection
@@ -410,10 +412,10 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Student attaches AI reference grade before teacher locks final score
+          // Student can attach AI reference grade only once (submitted -> ai_graded) before teacher locks final score
           (existing().studentId == request.auth.uid
-            && existing().status != 'teacher_graded'
-            && incoming().status in ['submitted', 'ai_graded']
+            && existing().status == 'submitted'
+            && incoming().status == 'ai_graded'
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'aiScore', 'aiSummary', 'aiStrengths', 'aiMistakes', 'aiImproved', 'updatedAt']))
           ||
           // Teacher grades and returns official score

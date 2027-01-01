@@ -237,7 +237,7 @@ export const READING_TOPICS: ReadingTopic[] = [
       { num: 2, title: 'Chỉ ra dấu hiệu trong văn bản.', detail: 'Ví dụ: xưng “tôi”, hoặc gọi tên nhân vật “Nam”, “cậu”.', ...C_YELLOW },
       { num: 3, title: 'Nêu tác dụng gắn với nội dung đoạn truyện.', detail: 'Ngôi 1 → bộc lộ rõ tâm lí nhân vật đó; Ngôi 3 → bao quát được nhiều nhân vật khách quan.', ...C_GREEN },
     ],
-    warningNote: 'Đừng chỉ viết “làm câu chuyện chân thực, sinh động” rồi dừng. Hãy nói rõ ngôi kể đó giúp ta thấy được suy nghĩ của AI hoặc bao quát việc gì trong đoạn.',
+    warningNote: 'Đừng chỉ viết “làm câu chuyện chân thực, sinh động” rồi dừng. Hãy nói rõ ngôi kể đó giúp ta thấy được suy nghĩ của nhân vật nào hoặc bao quát việc gì trong đoạn.',
     sampleTitle: 'Làm mẫu: Xác định ngôi kể và tác dụng',
     sampleSource: 'Đoạn soạn để luyện tập',
     samplePassage:

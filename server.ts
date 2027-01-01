@@ -228,14 +228,42 @@ async function startServer() {
         return;
       }
 
-      const clampedScore = Math.max(0, Math.min(10, Math.round((Number(parsed.score) || 0) * 4) / 4));
+      const rawCriteria = Array.isArray(parsed.criteria) ? parsed.criteria.slice(0, 6) : [];
+      const normalizedCriteria = rawCriteria
+        .map((c) => {
+          const maxScore = Number(c?.maxScore);
+          const score = Number(c?.score);
+          if (!Number.isFinite(maxScore) || maxScore <= 0 || !Number.isFinite(score)) {
+            return null;
+          }
+          const clampedMax = Math.max(0.25, Math.min(10, Math.round(maxScore * 4) / 4));
+          const clampedPart = Math.max(0, Math.min(clampedMax, Math.round(score * 4) / 4));
+          return {
+            name: String(c?.name ?? 'Tiêu chí').trim().slice(0, 120),
+            score: clampedPart,
+            maxScore: clampedMax,
+            note: String(c?.note ?? '').trim().slice(0, 400),
+          };
+        })
+        .filter((c): c is { name: string; score: number; maxScore: number; note: string } => c !== null);
+
+      if (normalizedCriteria.length === 0) {
+        res.status(502).json({ code: 'AI_BAD_FORMAT', message: 'Điểm thành phần AI trả về chưa hợp lệ. Vui lòng nhấn chấm lại.' });
+        return;
+      }
+
+      const maxSum = normalizedCriteria.reduce((acc, c) => acc + c.maxScore, 0);
+      const partSum = normalizedCriteria.reduce((acc, c) => acc + c.score, 0);
+      const consistentRawScore = maxSum >= 9.5 && maxSum <= 10.5 ? partSum : Number(parsed.score);
+      const clampedScore = Math.max(0, Math.min(10, Math.round(consistentRawScore * 4) / 4));
+
       res.json({
         score: clampedScore,
         summary: String(parsed.summary || '').slice(0, 1800),
         strengths: String(parsed.strengths || '').slice(0, 1400),
         mistakes: String(parsed.mistakes || '').slice(0, 1800),
         improved: String(parsed.improved || '').slice(0, 2800),
-        criteria: Array.isArray(parsed.criteria) ? parsed.criteria.slice(0, 6) : [],
+        criteria: normalizedCriteria,
       });
     } catch (error) {
       const formatted = formatGeminiError(error);
@@ -361,11 +389,19 @@ async function startServer() {
       });
 
       const parsed = safeJsonParse<{
-        segments: Array<{ label: string; content: string; analysis: string }>;
-      }>(interaction.output_text, { segments: [] });
+        segments?: Array<{ label: string; content: string; analysis: string }>;
+      } | null>(interaction.output_text, null);
+
+      if (!parsed || !Array.isArray(parsed.segments) || parsed.segments.length === 0) {
+        res.status(502).json({
+          code: 'AI_BAD_FORMAT',
+          message: 'AI chưa tách được bài mẫu đúng định dạng. Vui lòng thử lại hoặc dùng nút "Tách nhanh tự động".',
+        });
+        return;
+      }
 
       res.json({
-        segments: Array.isArray(parsed.segments) ? parsed.segments.slice(0, 20) : [],
+        segments: parsed.segments.slice(0, 20),
       });
     } catch (error) {
       const formatted = formatGeminiError(error);

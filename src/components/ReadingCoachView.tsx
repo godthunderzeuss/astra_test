@@ -94,10 +94,14 @@ const LEGACY_STEPS = ['1. Xem bài mẫu', '2. Điền khung', '3. Tự viết']
 const FILL_CHECKS = ['Đã điền đúng khung câu', 'Đủ ý theo đoạn đọc'];
 const LEGACY_KEY = 'astra-reading-done-v2';
 
-const loadJson = <T,>(key: string, fallback: T): T => {
+const getScopedKey = (base: string, uid: string | null) => (uid ? `${base}_${uid}` : null);
+
+const loadJson = <T,>(key: string | null, fallback: T): T => {
+  if (!key) return fallback;
   try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
 };
-const saveJson = (key: string, value: unknown) => {
+const saveJson = (key: string | null, value: unknown) => {
+  if (!key) return;
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* bỏ qua */ }
 };
 const lessonOf = (week: number, session: number): Lesson => {
@@ -107,14 +111,24 @@ const lessonOf = (week: number, session: number): Lesson => {
   return { ...base, passage, sample: { q: sq, a: sa }, fill: { q: fq, frame, answer: fa }, write: { q: wq, answer: wa, checks: ['Trả lời đúng ý hỏi', 'Dựa vào đoạn đọc', 'Viết thành câu'] } };
 };
 
-function LegacyReadingLessons() {
+function LegacyReadingLessons({ userUid }: { userUid: string | null }) {
+  const storageKey = getScopedKey(LEGACY_KEY, userUid);
   const [week, setWeek] = useState(0);
   const [session, setSession] = useState(0);
   const [step, setStep] = useState(0);
   const [left, setLeft] = useState<number | null>(null);
   const [shown, setShown] = useState(false);
-  const [done, setDone] = useState<string[]>(() => loadJson(LEGACY_KEY, []));
+  const [done, setDone] = useState<string[]>(() => loadJson(storageKey, []));
   const [ticks, setTicks] = useState<string[]>([]);
+  useEffect(() => {
+    setDone(loadJson(storageKey, []));
+    setWeek(0);
+    setSession(0);
+    setStep(0);
+    setLeft(null);
+    setShown(false);
+    setTicks([]);
+  }, [storageKey]);
   const l = lessonOf(week, session);
   const id = `${week}-${session}`;
   const go = (w: number, b: number, s: number) => {
@@ -124,7 +138,7 @@ function LegacyReadingLessons() {
   const finish = () => {
     const next = Array.from(new Set([...done, id]));
     setDone(next);
-    saveJson(LEGACY_KEY, next);
+    saveJson(storageKey, next);
   };
   const running = left !== null && left > 0;
   useEffect(() => {
@@ -632,39 +646,38 @@ function GenreExamView({
   );
 }
 
-export default function ReadingCoachView() {
+function loadProgressForKey(key: string | null): AllProgress {
+  const raw = loadJson<AllProgress | null>(key, null);
+  if (raw && typeof raw === 'object' && raw.topics) {
+    return {
+      topics: raw.topics,
+      examsDone: Array.isArray(raw.examsDone) ? raw.examsDone : [],
+    };
+  }
+  return { topics: {}, examsDone: [] };
+}
+
+export default function ReadingCoachView({ userUid = null }: { userUid?: string | null }) {
+  const progressKey = getScopedKey(PROGRESS_KEY, userUid);
   const [mode, setMode] = useState<'new' | 'legacy'>('new');
   const [screen, setScreen] = useState<ViewScreen>('genres');
   const [genreId, setGenreId] = useState<GenreId>('truyen');
   const [topicId, setTopicId] = useState<string>(READING_TOPICS[0].id);
 
-  const [allProgress, setAllProgress] = useState<AllProgress>(() => {
-    const raw = loadJson<AllProgress | null>(PROGRESS_KEY, null);
-    if (raw && typeof raw === 'object' && raw.topics) {
-      return {
-        topics: raw.topics,
-        examsDone: Array.isArray(raw.examsDone) ? raw.examsDone : [],
-      };
-    }
-    // Migrate previous single-topic prototype progress seamlessly if present
-    const legacy = loadJson<Partial<TopicProgress> | null>('astra-reading-method-v1', null);
-    if (legacy && typeof legacy === 'object') {
-      return {
-        topics: {
-          'truyen-nhan-vat': {
-            ...DEFAULT_TOPIC_PROGRESS,
-            ...legacy,
-          },
-        },
-        examsDone: [],
-      };
-    }
-    return { topics: {}, examsDone: [] };
-  });
+  const [allProgress, setAllProgress] = useState<AllProgress>(() => loadProgressForKey(progressKey));
 
   const [revealedSampleSteps, setRevealedSampleSteps] = useState(0);
   const [quizChoice, setQuizChoice] = useState<Record<string, number>>({});
   const [showMethodModal, setShowMethodModal] = useState(false);
+
+  // Reset displayed state & reload scoped progress when user signs in, switches account, or logs out
+  useEffect(() => {
+    setAllProgress(loadProgressForKey(progressKey));
+    setScreen('genres');
+    setRevealedSampleSteps(0);
+    setQuizChoice({});
+    setShowMethodModal(false);
+  }, [progressKey]);
 
   const activeGenre = GENRES.find((g) => g.id === genreId) || GENRES[0];
   const genreTopics = getTopicsByGenre(genreId);
@@ -681,7 +694,7 @@ export default function ReadingCoachView() {
           [id]: { ...(prev.topics[id] || DEFAULT_TOPIC_PROGRESS), ...patch },
         },
       };
-      saveJson(PROGRESS_KEY, next);
+      saveJson(progressKey, next);
       return next;
     });
   };
@@ -692,7 +705,7 @@ export default function ReadingCoachView() {
         ...prev,
         examsDone: Array.from(new Set([...prev.examsDone, examId])),
       };
-      saveJson(PROGRESS_KEY, next);
+      saveJson(progressKey, next);
       return next;
     });
   };
@@ -752,7 +765,7 @@ export default function ReadingCoachView() {
       </div>
 
       {mode === 'legacy' ? (
-        <LegacyReadingLessons />
+        <LegacyReadingLessons key={userUid ?? 'guest'} userUid={userUid} />
       ) : (
         <div className="space-y-4">
           {/* Breadcrumb */}
@@ -958,7 +971,6 @@ export default function ReadingCoachView() {
               <div className="rounded-[12px] bg-[#f8faff] border border-[#e3e6ee] p-3.5 text-[13.5px] space-y-1">
                 <div className="text-[12px] font-semibold text-[#525866]">Ví dụ câu hỏi hay gặp:</div>
                 <p className="font-semibold text-[#141418]">{activeTopic.examplePrompt}</p>
-                <p className="text-[11.5px] text-[#525866]">{activeTopic.exampleSourceNote}</p>
               </div>
 
               <div className="rounded-[12px] bg-[#fffef3] border border-[#f2e8b6] p-3.5 text-[13px] space-y-1">

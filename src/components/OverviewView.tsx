@@ -26,6 +26,7 @@ import {
   SUBJECT_META,
 } from '../types';
 import { HERO_IMAGE } from '../data/seedContent';
+import { todayIsoDate } from '../lib/date';
 import { StudentGoalBoard } from './StudentGoalBoard';
 
 interface OverviewViewProps {
@@ -42,11 +43,7 @@ interface OverviewViewProps {
 type DailyTaskKey = 'toan' | 'van' | 'anh';
 
 function getTodayKey(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `astra_daily_tasks_${y}-${m}-${d}`;
+  return `astra_daily_tasks_${todayIsoDate()}`;
 }
 
 function loadTodayTasks(): Record<DailyTaskKey, boolean> {
